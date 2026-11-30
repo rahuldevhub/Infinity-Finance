@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -17,6 +19,7 @@ export default defineConfig({
     },
   },
   build: {
+    manifest: true,
     commonjsOptions: {
       include: [/node_modules/],
     },
@@ -58,14 +61,26 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        // Keep the optional PDF engine out of background installation downloads.
-        globIgnores: ['**/react-pdf.browser-*.js'],
+        // Precache the shell and its static imports, rather than every lazy screen.
+        manifestTransforms: [async (entries) => {
+          type Chunk = { file: string; isEntry?: boolean; imports?: string[] };
+          const chunks = JSON.parse(readFileSync(resolve('dist/.vite/manifest.json'), 'utf8')) as Record<string, Chunk>;
+          const shell = new Set<string>();
+          function visit(key: string) {
+            const chunk = chunks[key];
+            if (!chunk || shell.has(chunk.file)) return;
+            shell.add(chunk.file);
+            chunk.imports?.forEach(visit);
+          }
+          Object.entries(chunks).filter(([, chunk]) => chunk.isEntry).forEach(([key]) => visit(key));
+          return { manifest: entries.filter(entry => !entry.url.endsWith('.js') || shell.has(entry.url)), warnings: [] };
+        }],
         runtimeCaching: [{
-          urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/assets\/react-pdf\.browser-.*\.js$/.test(url.pathname),
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/assets\/.*\.js$/.test(url.pathname),
           handler: 'CacheFirst',
           options: {
-            cacheName: 'pdf-engine',
-            expiration: { maxEntries: 2, maxAgeSeconds: 30 * 24 * 60 * 60 },
+            cacheName: 'app-chunks',
+            expiration: { maxEntries: 100, maxAgeSeconds: 30 * 24 * 60 * 60 },
             cacheableResponse: { statuses: [200] },
           },
         }],
