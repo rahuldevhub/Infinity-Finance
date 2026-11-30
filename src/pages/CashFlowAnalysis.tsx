@@ -137,7 +137,7 @@ function Metric({ label, value, context, change, expense }: {
 
 function AnalysisSkeleton() {
   return (
-    <div className="px-4 md:px-7 py-7 space-y-6 animate-pulse" aria-label="Loading cash flow analysis">
+    <div className="px-4 md:px-7 py-7 space-y-6 skeleton" aria-label="Loading cash flow analysis">
       <div className="grid lg:grid-cols-[1.55fr_1fr] gap-5">
         <div className="h-64 rounded-[24px] bg-gray-100" />
         <div className="h-64 rounded-[24px] bg-gray-100" />

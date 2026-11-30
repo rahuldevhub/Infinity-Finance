@@ -11,6 +11,7 @@ export type { ProformaItem, ProformaInvoice } from '../types';
 import type { ProformaInvoice } from '../types';
 
 interface Filters {
+  enabled?: boolean;
   start?: string;
   end?: string;
   sub_brand?: string;
@@ -19,13 +20,15 @@ interface Filters {
 
 export function useProforma(filters?: Filters) {
   const [proformas, setProformas] = useState<ProformaInvoice[]>([]);
-  const [loading, setLoading] = useState(true);
+  const enabled = filters?.enabled !== false;
+  const [loading, setLoading] = useState(enabled);
   const start = filters?.start;
   const end = filters?.end;
   const subBrand = filters?.sub_brand;
   const status = filters?.status;
 
   const fetch = useCallback(async () => {
+    if (!enabled) { setLoading(false); return; }
     setLoading(true);
     let q = supabase
       .from('proforma_invoices')
@@ -48,7 +51,7 @@ export function useProforma(filters?: Filters) {
       setProformas(((data || []) as ProformaInvoice[]).map(normalizeProformaDiscount));
     }
     setLoading(false);
-  }, [end, start, status, subBrand]);
+  }, [end, start, status, subBrand, enabled]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Query state is synchronized when filter inputs change.

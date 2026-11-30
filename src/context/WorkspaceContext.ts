@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext } from 'react';
 
 export interface Workspace {
   id: string;
@@ -25,26 +25,7 @@ interface WorkspaceContextValue {
   workspaces: Workspace[];
 }
 
-const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
-
-export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const [id, setId] = useState<string>(() => localStorage.getItem('workspace') || 'infinity');
-  const workspace = useMemo(() => WORKSPACES.find((w) => w.id === id) || WORKSPACES[0], [id]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty('--accent', workspace.accent);
-    root.style.setProperty('--accent-rgb', workspace.accentRgb);
-    localStorage.setItem('workspace', workspace.id);
-  }, [workspace]);
-
-  const value = useMemo(
-    () => ({ workspace, setWorkspace: setId, workspaces: WORKSPACES }),
-    [workspace]
-  );
-
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
-}
+export const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function useWorkspace() {
   const ctx = useContext(WorkspaceContext);

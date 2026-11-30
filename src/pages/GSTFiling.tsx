@@ -1,46 +1,22 @@
-import { useState, useEffect } from 'react';
+import { MonthNavigator } from '../components/ui/MonthNavigator';
+import { useState } from 'react';
 import { Download, X } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { useGSTData } from '../hooks/useGSTData';
+import type { Invoice, Expense } from '../types';
 import { TopBar } from '../components/layout/TopBar';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader, CardTitle } from '../components/ui/Card';
-import { formatCurrency, formatDate, getMonthRange, getMonthLabel } from '../utils/formatters';
+import { formatCurrency, formatDate, getMonthLabel } from '../utils/formatters';
 
 export function GSTFiling() {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
   const [tab, setTab] = useState<'gstr1' | 'gstr3b'>('gstr1');
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error, refetch } = useGSTData(year, month, true);
   const [showBanner, setShowBanner] = useState(() => {
     return localStorage.getItem('gst_filing_banner_dismissed') !== 'true';
   });
-
-  useEffect(() => {
-    fetchData();
-  }, [year, month]);
-
-  async function fetchData() {
-    setLoading(true);
-    const { start, end } = getMonthRange(year, month);
-    const [{ data: invoices }, { data: expenses }] = await Promise.all([
-      supabase
-        .from('invoices')
-        .select('*, client:clients(name,gstin,state)')
-        .gte('invoice_date', start)
-        .lte('invoice_date', end)
-        .or('invoice_type.eq.gst,invoice_type.is.null'),
-      supabase
-        .from('expenses')
-        .select('*')
-        .gte('date', start)
-        .lte('date', end)
-        .eq('is_itc_eligible', true),
-    ]);
-    setData({ invoices: invoices || [], expenses: expenses || [] });
-    setLoading(false);
-  }
 
   function dismissBanner() {
     localStorage.setItem('gst_filing_banner_dismissed', 'true');
@@ -60,7 +36,7 @@ export function GSTFiling() {
 
   function exportGSTR1() {
     if (!data) return;
-    const b2b = data.invoices.filter((i: any) => i.client?.gstin);
+    const b2b = data.invoices.filter((i: Invoice) => i.client?.gstin);
     const rows = [
       [
         'GSTIN of Recipient',
@@ -74,8 +50,8 @@ export function GSTFiling() {
         'IGST',
         'Tax Type',
       ],
-      ...b2b.map((i: any) => [
-        i.client.gstin,
+      ...b2b.map((i: Invoice) => [
+        i.client?.gstin || '',
         i.invoice_number,
         formatDate(i.invoice_date),
         String(i.total_amount),
@@ -94,11 +70,11 @@ export function GSTFiling() {
     if (!data) return;
     const invs = data.invoices;
     const exps = data.expenses;
-    const taxable = invs.reduce((s: number, i: any) => s + Number(i.taxable_value), 0);
-    const cgst = invs.reduce((s: number, i: any) => s + Number(i.cgst_amount), 0);
-    const sgst = invs.reduce((s: number, i: any) => s + Number(i.sgst_amount), 0);
-    const igst = invs.reduce((s: number, i: any) => s + Number(i.igst_amount), 0);
-    const itc = exps.reduce((s: number, e: any) => s + Number(e.gst_amount), 0);
+    const taxable = invs.reduce((s: number, i: Invoice) => s + Number(i.taxable_value), 0);
+    const cgst = invs.reduce((s: number, i: Invoice) => s + Number(i.cgst_amount), 0);
+    const sgst = invs.reduce((s: number, i: Invoice) => s + Number(i.sgst_amount), 0);
+    const igst = invs.reduce((s: number, i: Invoice) => s + Number(i.igst_amount), 0);
+    const itc = exps.reduce((s: number, e: Expense) => s + Number(e.gst_amount), 0);
     const rows = [
       ['Section', 'Description', 'Amount (₹)'],
       ['3.1', 'Outward taxable supplies — Taxable Value', taxable.toFixed(2)],
@@ -112,19 +88,12 @@ export function GSTFiling() {
     exportCSV(rows, `GSTR3B_${getMonthLabel(year, month).replace(' ', '_')}.csv`);
   }
 
-  const months = Array.from({ length: 12 }, (_, i) => ({
-    value: String(i),
-    label: new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' }),
-  }));
-  const years = [today.getFullYear() - 1, today.getFullYear()].map((y) => ({
-    value: String(y),
-    label: String(y),
-  }));
 
   return (
     <div>
       <TopBar title="GST Filing Helper" />
       <div className="px-4 md:px-6 py-6 space-y-6">
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">GST data could not be loaded. <button className="underline" onClick={() => void refetch()}>Try again</button></div>}
         {/* Info Banner */}
         {showBanner && (
           <div className="flex items-start justify-between bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-800">
@@ -140,29 +109,8 @@ export function GSTFiling() {
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={month}
-            onChange={(e) => setMonth(Number(e.target.value))}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {months.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {years.map((y) => (
-              <option key={y.value} value={y.value}>
-                {y.label}
-              </option>
-            ))}
-          </select>
-          <span className="text-sm text-gray-500">{getMonthLabel(year, month)}</span>
+          <MonthNavigator year={year} month={month} onChange={(nextYear, nextMonth) => { setYear(nextYear); setMonth(nextMonth); }} />
+
         </div>
         {(() => {
           const nd = new Date(year, month + 1, 1);
@@ -193,7 +141,7 @@ export function GSTFiling() {
         </div>
 
         {loading ? (
-          <div className="h-48 bg-gray-200 rounded-xl animate-pulse" />
+          <div className="h-48 bg-gray-200 rounded-xl skeleton" />
         ) : !data ? null : tab === 'gstr1' ? (
           <div className="space-y-6">
             <div className="flex justify-end">
@@ -207,7 +155,7 @@ export function GSTFiling() {
               <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
                 <CardTitle>B2B Invoices (with GSTIN)</CardTitle>
                 <span className="text-sm text-gray-500">
-                  {data.invoices.filter((i: any) => i.client?.gstin).length} invoices
+                  {data.invoices.filter((i: Invoice) => i.client?.gstin).length} invoices
                 </span>
               </div>
               <div className="overflow-x-auto">
@@ -234,7 +182,7 @@ export function GSTFiling() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {data.invoices.filter((i: any) => i.client?.gstin).length === 0 ? (
+                    {data.invoices.filter((i: Invoice) => i.client?.gstin).length === 0 ? (
                       <tr>
                         <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
                           No B2B invoices this month
@@ -242,11 +190,11 @@ export function GSTFiling() {
                       </tr>
                     ) : (
                       data.invoices
-                        .filter((i: any) => i.client?.gstin)
-                        .map((inv: any) => (
+                        .filter((i: Invoice) => i.client?.gstin)
+                        .map((inv: Invoice) => (
                           <tr key={inv.id} className="hover:bg-gray-50">
                             <td className="px-4 py-3 font-mono text-xs text-gray-700">
-                              {inv.client.gstin}
+                              {inv.client?.gstin}
                             </td>
                             <td className="px-4 py-3 font-semibold text-blue-700">
                               {inv.invoice_number}
@@ -282,21 +230,21 @@ export function GSTFiling() {
               <CardHeader>
                 <CardTitle>B2C Summary (without GSTIN)</CardTitle>
               </CardHeader>
-              {data.invoices.filter((i: any) => !i.client?.gstin).length === 0 ? (
+              {data.invoices.filter((i: Invoice) => !i.client?.gstin).length === 0 ? (
                 <p className="text-sm text-gray-400">No B2C invoices this month</p>
               ) : (
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between text-gray-600">
                     <span>Total B2C Invoices</span>
-                    <span>{data.invoices.filter((i: any) => !i.client?.gstin).length}</span>
+                    <span>{data.invoices.filter((i: Invoice) => !i.client?.gstin).length}</span>
                   </div>
                   <div className="flex justify-between text-gray-600">
                     <span>Total Taxable Value</span>
                     <span>
                       {formatCurrency(
                         data.invoices
-                          .filter((i: any) => !i.client?.gstin)
-                          .reduce((s: number, i: any) => s + Number(i.taxable_value), 0)
+                          .filter((i: Invoice) => !i.client?.gstin)
+                          .reduce((s: number, i: Invoice) => s + Number(i.taxable_value), 0)
                       )}
                     </span>
                   </div>
@@ -305,8 +253,8 @@ export function GSTFiling() {
                     <span>
                       {formatCurrency(
                         data.invoices
-                          .filter((i: any) => !i.client?.gstin)
-                          .reduce((s: number, i: any) => s + Number(i.total_amount), 0)
+                          .filter((i: Invoice) => !i.client?.gstin)
+                          .reduce((s: number, i: Invoice) => s + Number(i.total_amount), 0)
                       )}
                     </span>
                   </div>
@@ -330,7 +278,7 @@ export function GSTFiling() {
                     text: `All eligible purchase invoices entered as expenses (${data.expenses.length} found)`,
                   },
                   {
-                    ok: data.invoices.length > 0 && data.invoices.every((i: any) => i.client?.gstin),
+                    ok: data.invoices.length > 0 && data.invoices.every((i: Invoice) => i.client?.gstin),
                     text: 'GSTIN verified on all B2B invoices',
                   },
                   {
@@ -362,12 +310,12 @@ export function GSTFiling() {
           // GSTR-3B tab
           (() => {
             const invs = data.invoices;
-            const taxable = invs.reduce((s: number, i: any) => s + Number(i.taxable_value), 0);
-            const cgst = invs.reduce((s: number, i: any) => s + Number(i.cgst_amount), 0);
-            const sgst = invs.reduce((s: number, i: any) => s + Number(i.sgst_amount), 0);
-            const igst = invs.reduce((s: number, i: any) => s + Number(i.igst_amount), 0);
+            const taxable = invs.reduce((s: number, i: Invoice) => s + Number(i.taxable_value), 0);
+            const cgst = invs.reduce((s: number, i: Invoice) => s + Number(i.cgst_amount), 0);
+            const sgst = invs.reduce((s: number, i: Invoice) => s + Number(i.sgst_amount), 0);
+            const igst = invs.reduce((s: number, i: Invoice) => s + Number(i.igst_amount), 0);
             const itc = data.expenses.reduce(
-              (s: number, e: any) => s + Number(e.gst_amount),
+              (s: number, e: Expense) => s + Number(e.gst_amount),
               0
             );
             const net = cgst + sgst + igst - itc;
@@ -456,7 +404,7 @@ export function GSTFiling() {
                         text: `All eligible purchase invoices entered as expenses (${data.expenses.length} found)`,
                       },
                       {
-                        ok: invs.length > 0 && invs.every((i: any) => i.client?.gstin),
+                        ok: invs.length > 0 && invs.every((i: Invoice) => i.client?.gstin),
                         text: 'GSTIN verified on all B2B invoices',
                       },
                       {

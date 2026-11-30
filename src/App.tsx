@@ -1,50 +1,40 @@
+import { lazy, Suspense } from 'react';
+import { AuthProvider } from './context/AuthProvider';
+import { PageSkeleton } from './components/ui/PageSkeleton';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { WorkspaceProvider } from './context/WorkspaceContext';
+import { WorkspaceProvider } from './context/WorkspaceProvider';
 import { useAuth } from './hooks/useAuth';
 import { AppLayout } from './components/layout/AppLayout';
-import { Login } from './pages/Login';
-import { Dashboard } from './pages/Dashboard';
-import { Invoices } from './pages/Invoices';
-import { CreateInvoice } from './pages/CreateInvoice';
-import { Expenses } from './pages/Expenses';
-import { GSTSummary } from './pages/GSTSummary';
-import { GSTFiling } from './pages/GSTFiling';
-import { Clients } from './pages/Clients';
-import { Settings } from './pages/Settings';
-import { CashFlow } from './pages/CashFlow';
-import { CashFlowAnalysis } from './pages/CashFlowAnalysis';
-import { Quotations } from './pages/Quotations';
-import { CreateQuotation } from './pages/CreateQuotation';
-import { ProformaInvoices } from './pages/ProformaInvoices';
-import { CreateProforma } from './pages/CreateProforma';
-import { PaymentReceipts } from './pages/PaymentReceipts';
-import { CreateReceipt } from './pages/CreateReceipt';
-import { SectionHub } from './pages/SectionHub';
-import { ClientDetail } from './pages/ClientDetail';
-import { ProjectDetail } from './pages/ProjectDetail';
-
-function LoadingScreen() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg animate-pulse">
-          <span className="text-white font-bold text-sm">IG</span>
-        </div>
-        <p className="text-sm text-gray-500">Loading...</p>
-      </div>
-    </div>
-  );
-}
+const Login = lazy(() => import('./pages/Login').then(module => ({ default: module.Login })));
+const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })));
+const Invoices = lazy(() => import('./pages/Invoices').then(module => ({ default: module.Invoices })));
+const CreateInvoice = lazy(() => import('./pages/CreateInvoice').then(module => ({ default: module.CreateInvoice })));
+const Expenses = lazy(() => import('./pages/Expenses').then(module => ({ default: module.Expenses })));
+const GSTSummary = lazy(() => import('./pages/GSTSummary').then(module => ({ default: module.GSTSummary })));
+const GSTFiling = lazy(() => import('./pages/GSTFiling').then(module => ({ default: module.GSTFiling })));
+const Clients = lazy(() => import('./pages/Clients').then(module => ({ default: module.Clients })));
+const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
+const CashFlow = lazy(() => import('./pages/CashFlow').then(module => ({ default: module.CashFlow })));
+const CashFlowAnalysis = lazy(() => import('./pages/CashFlowAnalysis').then(module => ({ default: module.CashFlowAnalysis })));
+const Quotations = lazy(() => import('./pages/Quotations').then(module => ({ default: module.Quotations })));
+const CreateQuotation = lazy(() => import('./pages/CreateQuotation').then(module => ({ default: module.CreateQuotation })));
+const ProformaInvoices = lazy(() => import('./pages/ProformaInvoices').then(module => ({ default: module.ProformaInvoices })));
+const CreateProforma = lazy(() => import('./pages/CreateProforma').then(module => ({ default: module.CreateProforma })));
+const PaymentReceipts = lazy(() => import('./pages/PaymentReceipts').then(module => ({ default: module.PaymentReceipts })));
+const CreateReceipt = lazy(() => import('./pages/CreateReceipt').then(module => ({ default: module.CreateReceipt })));
+const SectionHub = lazy(() => import('./pages/SectionHub').then(module => ({ default: module.SectionHub })));
+const ClientDetail = lazy(() => import('./pages/ClientDetail').then(module => ({ default: module.ClientDetail })));
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail').then(module => ({ default: module.ProjectDetail })));
 
 function AppRoutes() {
   const { user, profile, signOut, loading } = useAuth();
 
-  if (loading) return <LoadingScreen />;
+  if (loading) return <PageSkeleton />;
 
   const userName = profile?.full_name || user?.email || 'User';
 
   return (
-    <Routes>
+    <Suspense fallback={<PageSkeleton />}><Routes>
       <Route
         path="/login"
         element={user ? <Navigate to="/" replace /> : <Login />}
@@ -85,16 +75,16 @@ function AppRoutes() {
         <Route path="/receipts/:id/edit" element={<CreateReceipt />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    </Routes></Suspense>
   );
 }
 
 export default function App() {
   return (
-    <WorkspaceProvider>
+    <AuthProvider><WorkspaceProvider>
       <BrowserRouter>
         <AppRoutes />
       </BrowserRouter>
-    </WorkspaceProvider>
+    </WorkspaceProvider></AuthProvider>
   );
 }

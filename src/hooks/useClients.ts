@@ -9,20 +9,24 @@ export function useClients(searchQuery?: string) {
 
   const fetchClients = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       let query = supabase.from('clients').select('*').order('name');
       if (searchQuery) query = query.ilike('name', `%${searchQuery}%`);
       const { data, error } = await query;
       if (error) throw error;
       setClients(data || []);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Clients could not be loaded.');
     } finally {
       setLoading(false);
     }
   }, [searchQuery]);
 
-  useEffect(() => { fetchClients(); }, [fetchClients]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Load clients for the current search.
+    void fetchClients();
+  }, [fetchClients]);
 
   async function createClient(client: Omit<Client, 'id' | 'created_at'>) {
     const { data, error } = await supabase.from('clients').insert([client]).select().single();

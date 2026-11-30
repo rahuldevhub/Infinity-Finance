@@ -1,3 +1,4 @@
+import { PageSkeleton } from '../components/ui/PageSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Edit2, FilePlus2, FolderKanban, Mail, MapPin, Phone, Plus, ShieldCheck } from 'lucide-react';
@@ -18,7 +19,6 @@ import { COMPANY_CODES, COMPANY_LABELS, inheritProjectCompany, type CompanyCode 
 import { useSchemaReadiness } from '../hooks/useSchemaReadiness';
 import { SchemaReadinessError } from '../components/project/SchemaReadinessError';
 import { AgreementPanel } from '../components/agreement/AgreementPanel';
-import { ClientEmailsPanel } from '../components/client/ClientEmailsPanel';
 import { ClientActivity } from '../components/client/ClientActivity';
 import { Badge } from '../components/ui/Badge';
 import { ProjectCommercialSummary } from '../components/project/ProjectCommercialSummary';
@@ -32,9 +32,8 @@ import {
   type WorkspaceInvoice,
   type WorkspaceProforma,
 } from '../components/project/ProjectDocumentLifecycle';
-import { ProjectExecutionTimeline } from '../components/project/ProjectExecutionTimeline';
 
-type Tab = 'overview' | 'projects' | 'timeline' | 'agreement' | 'quotations' | 'proformas' | 'payments' | 'receipts' | 'invoices' | 'emails' | 'activity';
+type Tab = 'overview' | 'agreement' | 'quotations' | 'proformas' | 'payments' | 'receipts' | 'invoices' | 'activity';
 
 interface ClientDocument {
   id: string;
@@ -59,15 +58,12 @@ interface ReceiptRecord extends ClientDocument {
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'overview', label: 'Overview' },
-  { id: 'projects', label: 'Project' },
-  { id: 'timeline', label: 'Timeline' },
   { id: 'agreement', label: 'Agreement' },
   { id: 'quotations', label: 'Order Form' },
   { id: 'proformas', label: 'Proforma' },
   { id: 'payments', label: 'Payments' },
   { id: 'receipts', label: 'Receipts' },
   { id: 'invoices', label: 'Invoice' },
-  { id: 'emails', label: 'Emails' },
   { id: 'activity', label: 'Activity' },
 ];
 
@@ -76,7 +72,7 @@ export function ClientDetail() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const readiness = useSchemaReadiness();
-  const { projects, loading: projectsLoading, createProject, refetch: refetchProjects } = useProjects({ clientId, enabled: readiness.ready });
+  const { projects, loading: projectsLoading, createProject } = useProjects({ clientId, enabled: readiness.ready });
   const [client, setClient] = useState<Client | null>(null);
   const [quotations, setQuotations] = useState<QuotationRecord[]>([]);
   const [proformas, setProformas] = useState<ProformaRecord[]>([]);
@@ -269,10 +265,10 @@ export function ClientDetail() {
     );
   }
 
-  if (readiness.loading) return <div><TopBar title="Client Workspace" /><div className="p-8 text-sm text-gray-400">Checking schema readiness...</div></div>;
+  if (readiness.loading) return <div><TopBar title="Client Workspace" /><PageSkeleton /></div>;
   if (!readiness.ready) return <div><TopBar title="Client Workspace" /><div className="px-4 md:px-6"><SchemaReadinessError missing={readiness.missing} onRetry={() => void readiness.retry()} /></div></div>;
   if (loading || projectsLoading) {
-    return <div><TopBar title="Client Folder" /><div className="p-8 text-sm text-gray-400">Loading client folder...</div></div>;
+    return <div><TopBar title="Client Folder" /><PageSkeleton /></div>;
   }
 
   if (error || !client) {
@@ -299,7 +295,7 @@ export function ClientDetail() {
                 {(client.address || client.state) && <span className="inline-flex items-center gap-1.5"><MapPin size={14} />{[client.address, client.state].filter(Boolean).join(', ')}</span>}
               </div>
             </div>
-            <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={openEditClient}><Edit2 size={15} /> Edit Client</Button><Button variant="outline" onClick={() => navigate(selectedProject ? `/quotations/new?project_id=${selectedProject.id}` : `/quotations/new?client_id=${client.id}`)}><FilePlus2 size={15} /> Create Quotation</Button><Button variant="outline" onClick={() => setActiveTab('emails')}><Mail size={15} /> Send Email</Button><Button onClick={() => { setProjectForm((current) => ({ ...current, company: client.default_company || 'ritera' })); setShowProjectForm(true); }}><Plus size={16} /> New Project</Button></div>
+            <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={openEditClient}><Edit2 size={15} /> Edit Client</Button><Button variant="outline" onClick={() => navigate(selectedProject ? `/quotations/new?project_id=${selectedProject.id}` : `/quotations/new?client_id=${client.id}`)}><FilePlus2 size={15} /> Create Quotation</Button><Button onClick={() => { setProjectForm((current) => ({ ...current, company: client.default_company || 'ritera' })); setShowProjectForm(true); }}><Plus size={16} /> New Project</Button></div>
           </div>
         </Card>
 
@@ -320,7 +316,7 @@ export function ClientDetail() {
           </div>
         </div>
 
-        {(activeTab === 'overview' || activeTab === 'projects') && (
+        {activeTab === 'overview' && (
           <div>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-bold text-gray-900">Projects</h2>
@@ -331,13 +327,6 @@ export function ClientDetail() {
             ) : (
               <div className="space-y-4">{selectedProject && <ProjectCommercialSummary project={selectedProject} payment={projectPaymentSummaries.get(selectedProject.id)} />}{activeTab === 'overview' && projects.length > 1 && <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{projects.map(projectCard)}</div>}</div>
             )}
-          </div>
-        )}
-
-        {activeTab === 'timeline' && (
-          <div className="space-y-4">
-            {projects.length > 1 && <div className="flex justify-end"><select value={selectedProject?.id || ''} onChange={(event) => setSelectedProjectId(event.target.value)} className="border rounded-lg px-3 py-2 text-sm">{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></div>}
-            {selectedProject ? <ProjectExecutionTimeline project={selectedProject} onProjectChanged={async () => { await Promise.all([loadClientFolder(), refetchProjects()]); }} /> : <Card><p className="text-sm text-gray-500">Create a project before adding timeline tasks.</p></Card>}
           </div>
         )}
 
@@ -371,13 +360,12 @@ export function ClientDetail() {
               client={client}
               invoice={invoices.find((item) => item.project_id === selectedProject.id && item.is_final_project_invoice)}
               onChanged={loadClientFolder}
-              onOpenTimeline={() => setActiveTab('timeline')}
+              onOpenTimeline={() => navigate(`/projects/${selectedProject.id}`)}
             />
             {invoices.some((item) => item.project_id !== selectedProject.id || !item.is_final_project_invoice) && <Card padding={false}><ClientFinancialDocuments rows={invoiceRows} emptyLabel="No invoices for this client." /></Card>}
           </div>
         )}
         {activeTab === 'agreement' && <AgreementPanel client={client} projects={projects} />}
-        {activeTab === 'emails' && <ClientEmailsPanel client={client} projects={projects} />}
         {activeTab === 'activity' && <ClientActivity client={client} projects={projects} />}
       </div>
 

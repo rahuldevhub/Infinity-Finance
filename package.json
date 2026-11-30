@@ -11,25 +11,20 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.2.2",
     "@react-pdf/renderer": "^4.5.1",
     "@supabase/supabase-js": "^2.103.3",
     "@tailwindcss/vite": "^4.2.2",
-    "@types/nodemailer": "^8.0.0",
     "buffer": "^6.0.3",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.40.0",
     "lucide-react": "^1.8.0",
-    "nodemailer": "^8.0.7",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-hook-form": "^7.72.1",
     "react-is": "^19.2.5",
     "react-router-dom": "^7.14.1",
     "recharts": "^3.8.1",
     "tailwindcss": "^4.2.2",
-    "vite-plugin-pwa": "^1.2.0",
-    "zod": "^4.3.6"
+    "vite-plugin-pwa": "^1.2.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",

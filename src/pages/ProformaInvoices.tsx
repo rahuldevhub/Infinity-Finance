@@ -1,3 +1,4 @@
+import { MonthNavigator } from '../components/ui/MonthNavigator';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Download, Eye, Edit, Trash2, CheckCircle, FileCheck, Receipt, ChevronDown } from 'lucide-react';
@@ -10,7 +11,6 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
 import { Modal } from '../components/ui/Modal';
-import { ProformaPDF } from '../components/proforma/ProformaPDF';
 import { formatCurrency, formatDate, getMonthRange } from '../utils/formatters';
 
 const STATUS_BADGE: Record<string, 'gray' | 'blue' | 'green' | 'red'> = {
@@ -45,11 +45,6 @@ export function ProformaInvoices() {
   });
   const { settings } = useBusinessSettings();
 
-  const months = Array.from({ length: 12 }, (_, i) => ({
-    value: String(i),
-    label: new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' }),
-  }));
-  const years = [today.getFullYear() - 1, today.getFullYear()].map(y => ({ value: String(y), label: String(y) }));
 
   const totalValue  = proformas.reduce((s, p) => s + p.total_amount, 0);
   const sentCount   = proformas.filter(p => p.status === 'sent').length;
@@ -58,11 +53,13 @@ export function ProformaInvoices() {
   async function handleDownloadPDF(p: ProformaInvoice) {
     if (!settings || !p.proforma_number || !p.date) return;
     const clientName = (p.client?.name || p.client_name_override || '').replace(/[^a-zA-Z0-9]/g, '');
-    await downloadPDF(
-      <ProformaPDF proforma={p} businessSettings={settings} template="modern" />,
-      `Proforma-${p.proforma_number}${clientName ? '-' + clientName : ''}.pdf`,
-      <ProformaPDF proforma={p} businessSettings={settings} template="legacy" />,
-    );
+    await downloadPDF(async () => {
+      const { ProformaPDF } = await import('../components/proforma/ProformaPDF');
+      return {
+        document: <ProformaPDF proforma={p} businessSettings={settings} template="modern" />,
+        fallback: <ProformaPDF proforma={p} businessSettings={settings} template="legacy" />,
+      };
+    }, `Proforma-${p.proforma_number}${clientName ? '-' + clientName : ''}.pdf`);
   }
 
   async function handleMarkPaid(p: ProformaInvoice) {
@@ -88,12 +85,7 @@ export function ProformaInvoices() {
       <div className="px-4 md:px-6 py-6 space-y-4">
         {/* Filters */}
         <div className="flex flex-wrap gap-3">
-          <select value={filterMonth} onChange={e => setFilterMonth(Number(e.target.value))} className={selectClass}>
-            {months.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-          </select>
-          <select value={filterYear} onChange={e => setFilterYear(Number(e.target.value))} className={selectClass}>
-            {years.map(y => <option key={y.value} value={y.value}>{y.label}</option>)}
-          </select>
+          <MonthNavigator year={filterYear} month={filterMonth} onChange={(nextYear, nextMonth) => { setFilterYear(nextYear); setFilterMonth(nextMonth); }} />
           <select value={filterBrand} onChange={e => setFilterBrand(e.target.value)} className={selectClass}>
             <option value="">All Brands</option>
             <option value="Ritera Publishing">Ritera Publishing</option>
@@ -150,7 +142,7 @@ export function ProformaInvoices() {
                     <tr key={i}>
                       {Array.from({ length: 8 }).map((_, j) => (
                         <td key={j} className="px-4 py-3">
-                          <div className="h-4 bg-gray-200 rounded animate-pulse" />
+                          <div className="h-4 bg-gray-200 rounded skeleton" />
                         </td>
                       ))}
                     </tr>

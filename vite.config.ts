@@ -58,6 +58,17 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        // Keep the optional PDF engine out of background installation downloads.
+        globIgnores: ['**/react-pdf.browser-*.js'],
+        runtimeCaching: [{
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/assets\/react-pdf\.browser-.*\.js$/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'pdf-engine',
+            expiration: { maxEntries: 2, maxAgeSeconds: 30 * 24 * 60 * 60 },
+            cacheableResponse: { statuses: [200] },
+          },
+        }],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5MB
       },
     }),

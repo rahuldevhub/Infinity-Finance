@@ -1,7 +1,8 @@
+import { MonthNavigator } from '../components/ui/MonthNavigator';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Download, Eye, Edit, Trash2, CheckCircle, FileText, FileCheck } from 'lucide-react';
-import { pdf } from '@react-pdf/renderer';
+import { usePDFDownload } from '../hooks/usePDFDownload';
 import { useQuotations } from '../hooks/useQuotations';
 import type { Quotation } from '../hooks/useQuotations';
 import { useBusinessSettings } from '../hooks/useBusinessSettings';
@@ -10,7 +11,6 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
 import { Modal } from '../components/ui/Modal';
-import { QuotationPDF } from '../components/quotation/QuotationPDF';
 import { formatCurrency, formatDate, getMonthRange } from '../utils/formatters';
 import { acceptProjectQuotation } from '../services/projectPayments';
 import { COMPANY_LABELS } from '../domain/company';
@@ -45,6 +45,7 @@ function StatusBadge({ status }: { status: Quotation['status'] }) {
 }
 
 export function Quotations() {
+  const { downloadPDF, loading: downloading } = usePDFDownload();
   const navigate = useNavigate();
   const today = new Date();
 
@@ -68,14 +69,6 @@ export function Quotations() {
   const { projects } = useProjects();
   const projectNames = new Map(projects.map((project) => [project.id, project.name]));
 
-  const months = Array.from({ length: 12 }, (_, i) => ({
-    value: String(i),
-    label: new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' }),
-  }));
-  const years = [today.getFullYear() - 1, today.getFullYear()].map(y => ({
-    value: String(y),
-    label: String(y),
-  }));
 
   // Summary stats
   const totalValue = quotations.reduce((sum, q) => sum + q.total_amount, 0);
@@ -90,16 +83,11 @@ export function Quotations() {
       : q.client_name_override
       ? { name: q.client_name_override, email: q.client_email_override, phone: null, address: null, state: null, gstin: null }
       : null;
-    const blob = await pdf(
-      <QuotationPDF quotation={q} client={clientForPDF} businessSettings={settings} />
-    ).toBlob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
     const safeName = clientName.replace(/[^a-zA-Z0-9]/g, '');
-    a.download = `OrderForm-${q.quotation_number}${safeName ? '-' + safeName : ''}.pdf`;
-    a.click();
-    URL.revokeObjectURL(url);
+    await downloadPDF(async () => {
+      const { QuotationPDF } = await import('../components/quotation/QuotationPDF');
+      return { document: <QuotationPDF quotation={q} client={clientForPDF} businessSettings={settings} /> };
+    }, `OrderForm-${q.quotation_number}${safeName ? '-' + safeName : ''}.pdf`);
   }
 
   async function handleCycleStatus(q: Quotation) {
@@ -151,24 +139,7 @@ export function Quotations() {
         {actionError && <div className="px-4 py-3 rounded-lg border border-red-200 bg-red-50 text-sm text-red-700">{actionError}</div>}
         {/* Filters */}
         <div className="flex flex-wrap gap-3">
-          <select
-            value={filterMonth}
-            onChange={e => setFilterMonth(Number(e.target.value))}
-            className={selectClass}
-          >
-            {months.map(m => (
-              <option key={m.value} value={m.value}>{m.label}</option>
-            ))}
-          </select>
-          <select
-            value={filterYear}
-            onChange={e => setFilterYear(Number(e.target.value))}
-            className={selectClass}
-          >
-            {years.map(y => (
-              <option key={y.value} value={y.value}>{y.label}</option>
-            ))}
-          </select>
+          <MonthNavigator year={filterYear} month={filterMonth} onChange={(nextYear, nextMonth) => { setFilterYear(nextYear); setFilterMonth(nextMonth); }} />
           <select
             value={filterBrand}
             onChange={e => setFilterBrand(e.target.value)}
@@ -238,7 +209,7 @@ export function Quotations() {
                     <tr key={i}>
                       {Array.from({ length: 12 }).map((_, j) => (
                         <td key={j} className="px-4 py-3">
-                          <div className="h-4 bg-gray-200 rounded animate-pulse" />
+                          <div className="h-4 bg-gray-200 rounded skeleton" />
                         </td>
                       ))}
                     </tr>
@@ -294,7 +265,7 @@ export function Quotations() {
                           <Eye size={15} />
                         </button>
                         <button
-                          onClick={() => handleDownloadPDF(q)}
+                          disabled={downloading || !settings} onClick={() => handleDownloadPDF(q)}
                           className="p-1.5 rounded hover:bg-gray-100 text-gray-500"
                           title="Download Order Form as PDF"
                         >

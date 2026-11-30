@@ -1,3 +1,4 @@
+import { MonthNavigator } from '../components/ui/MonthNavigator';
 import { useState } from 'react';
 import { Plus, Trash2, ExternalLink, Pencil } from 'lucide-react';
 import { useExpenses } from '../hooks/useExpenses';
@@ -146,14 +147,6 @@ export function Expenses() {
     .filter((e) => e.is_itc_eligible)
     .reduce((s, e) => s + Number(e.gst_amount), 0);
 
-  const months = Array.from({ length: 12 }, (_, i) => ({
-    value: String(i),
-    label: new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' }),
-  }));
-  const years = [today.getFullYear() - 1, today.getFullYear()].map((y) => ({
-    value: String(y),
-    label: String(y),
-  }));
 
   return (
     <div>
@@ -182,28 +175,7 @@ export function Expenses() {
 
         {/* Filters */}
         <div className="flex flex-wrap gap-3">
-          <select
-            value={filterMonth}
-            onChange={(e) => setFilterMonth(Number(e.target.value))}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {months.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filterYear}
-            onChange={(e) => setFilterYear(Number(e.target.value))}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {years.map((y) => (
-              <option key={y.value} value={y.value}>
-                {y.label}
-              </option>
-            ))}
-          </select>
+          <MonthNavigator year={filterYear} month={filterMonth} onChange={(nextYear, nextMonth) => { setFilterYear(nextYear); setFilterMonth(nextMonth); }} />
           <select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
@@ -240,7 +212,7 @@ export function Expenses() {
                       <tr key={i}>
                         {Array.from({ length: 8 }).map((_, j) => (
                           <td key={j} className="px-4 py-3">
-                            <div className="h-4 bg-gray-200 rounded animate-pulse" />
+                            <div className="h-4 bg-gray-200 rounded skeleton" />
                           </td>
                         ))}
                       </tr>

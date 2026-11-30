@@ -1,55 +1,48 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { useGSTData } from '../hooks/useGSTData';
+import type { Invoice, Expense } from '../types';
 import { TopBar } from '../components/layout/TopBar';
 import { Card, CardHeader, CardTitle } from '../components/ui/Card';
-import { formatCurrency, getMonthLabel, getMonthRange } from '../utils/formatters';
+import { formatCurrency, getMonthLabel } from '../utils/formatters';
+
+const Row = ({ label, value, bold }: { label: string; value: string; bold?: boolean }) => (
+    <div
+      className={`flex justify-between py-2.5 border-b border-gray-100 last:border-0 ${
+        bold ? 'font-bold text-base' : 'text-sm'
+      }`}
+    >
+      <span className="text-gray-600">{label}</span>
+      <span className={bold ? 'text-blue-700' : 'text-gray-900'}>{value}</span>
+    </div>
+  );
 
 export function GSTSummary() {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: source, loading, error, refetch } = useGSTData(year, month);
   const [showBanner, setShowBanner] = useState(() => {
     return localStorage.getItem('gst_summary_banner_dismissed') !== 'true';
   });
 
-  useEffect(() => {
-    fetchSummary();
-  }, [year, month]);
-
-  async function fetchSummary() {
-    setLoading(true);
-    const { start, end } = getMonthRange(year, month);
-
-    const [{ data: invoices }, { data: expenses }] = await Promise.all([
-      supabase
-        .from('invoices')
-        .select('*, client:clients(name,gstin)')
-        .gte('invoice_date', start)
-        .lte('invoice_date', end)
-        .or('invoice_type.eq.gst,invoice_type.is.null'),
-      supabase.from('expenses').select('*').gte('date', start).lte('date', end),
-    ]);
-
-    const inv = invoices || [];
-    const exp = expenses || [];
-
-    const taxableValue = inv.reduce((s: number, i: any) => s + Number(i.taxable_value), 0);
-    const cgstCollected = inv.reduce((s: number, i: any) => s + Number(i.cgst_amount), 0);
-    const sgstCollected = inv.reduce((s: number, i: any) => s + Number(i.sgst_amount), 0);
-    const igstCollected = inv.reduce((s: number, i: any) => s + Number(i.igst_amount), 0);
+  const data = source ? (() => {
+    const inv = source.invoices;
+    const exp = source.expenses;
+    const taxableValue = inv.reduce((s: number, i: Invoice) => s + Number(i.taxable_value), 0);
+    const cgstCollected = inv.reduce((s: number, i: Invoice) => s + Number(i.cgst_amount), 0);
+    const sgstCollected = inv.reduce((s: number, i: Invoice) => s + Number(i.sgst_amount), 0);
+    const igstCollected = inv.reduce((s: number, i: Invoice) => s + Number(i.igst_amount), 0);
     const outputTax = cgstCollected + sgstCollected + igstCollected;
 
-    const itcEligible = exp.filter((e: any) => e.is_itc_eligible);
-    const totalITC = itcEligible.reduce((s: number, e: any) => s + Number(e.gst_amount), 0);
-    const totalExpenses = exp.reduce((s: number, e: any) => s + Number(e.total_amount), 0);
+    const itcEligible = exp.filter((e: Expense) => e.is_itc_eligible);
+    const totalITC = itcEligible.reduce((s: number, e: Expense) => s + Number(e.gst_amount), 0);
+    const totalExpenses = exp.reduce((s: number, e: Expense) => s + Number(e.total_amount), 0);
 
-    const b2b = inv.filter((i: any) => i.client?.gstin);
-    const b2c = inv.filter((i: any) => !i.client?.gstin);
+    const b2b = inv.filter((i: Invoice) => i.client?.gstin);
+    const b2c = inv.filter((i: Invoice) => !i.client?.gstin);
 
-    setData({
+    return {
       taxableValue,
       cgstCollected,
       sgstCollected,
@@ -62,9 +55,8 @@ export function GSTSummary() {
       netPayable: outputTax - totalITC,
       invoiceCount: inv.length,
       itcExpenseCount: itcEligible.length,
-    });
-    setLoading(false);
-  }
+    };
+  })() : null;
 
   function prevMonth() {
     if (month === 0) {
@@ -91,17 +83,6 @@ export function GSTSummary() {
     setShowBanner(false);
   }
 
-  const Row = ({ label, value, bold }: { label: string; value: string; bold?: boolean }) => (
-    <div
-      className={`flex justify-between py-2.5 border-b border-gray-100 last:border-0 ${
-        bold ? 'font-bold text-base' : 'text-sm'
-      }`}
-    >
-      <span className="text-gray-600">{label}</span>
-      <span className={bold ? 'text-blue-700' : 'text-gray-900'}>{value}</span>
-    </div>
-  );
-
   const nextMonthDate = new Date(year, month + 1, 1);
   const nextMonShort = nextMonthDate.toLocaleDateString('en-IN', { month: 'short' });
   const nextMonYear = nextMonthDate.getFullYear();
@@ -111,6 +92,7 @@ export function GSTSummary() {
     <div>
       <TopBar title="GST Summary" />
       <div className="px-4 md:px-6 py-6 space-y-6">
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">GST data could not be loaded. <button className="underline" onClick={() => void refetch()}>Try again</button></div>}
         {/* Info Banner */}
         {showBanner && (
           <div className="flex items-start justify-between bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-800">
@@ -194,7 +176,7 @@ export function GSTSummary() {
         {loading ? (
           <div className="space-y-4">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-40 bg-gray-200 rounded-xl animate-pulse" />
+              <div key={i} className="h-40 bg-gray-200 rounded-xl skeleton" />
             ))}
           </div>
         ) : (
@@ -267,16 +249,16 @@ export function GSTSummary() {
                         { label: 'B2C (without GSTIN)', rows: data.b2c },
                       ].map(({ label, rows }) => {
                         const taxable = rows.reduce(
-                          (s: number, r: any) => s + Number(r.taxable_value),
+                          (s: number, r: Invoice) => s + Number(r.taxable_value),
                           0
                         );
                         const tax = rows.reduce(
-                          (s: number, r: any) =>
+                          (s: number, r: Invoice) =>
                             s + Number(r.cgst_amount) + Number(r.sgst_amount) + Number(r.igst_amount),
                           0
                         );
                         const total = rows.reduce(
-                          (s: number, r: any) => s + Number(r.total_amount),
+                          (s: number, r: Invoice) => s + Number(r.total_amount),
                           0
                         );
                         return (

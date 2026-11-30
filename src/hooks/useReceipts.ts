@@ -9,6 +9,7 @@ import { voidProjectPayment } from '../services/projectPayments';
 export type PaymentMode = 'cash' | 'bank' | 'upi' | 'card' | 'razorpay' | 'cheque';
 
 interface Filters {
+  enabled?: boolean;
   start?: string;
   end?: string;
   sub_brand?: string;
@@ -16,24 +17,27 @@ interface Filters {
 
 export function useReceipts(filters?: Filters) {
   const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
-  const [loading, setLoading] = useState(true);
+  const enabled = filters?.enabled !== false;
+  const [loading, setLoading] = useState(enabled);
   const filterStart = filters?.start;
   const filterEnd = filters?.end;
   const filterBrand = filters?.sub_brand;
 
   const fetch = useCallback(async () => {
+    if (!enabled) { setLoading(false); return; }
     setLoading(true);
     let q = supabase
       .from('payment_receipts')
       .select('*, client:clients(name, email, address)')
-      .order('date', { ascending: false });
+      .order('date', { ascending: false })
+      .order('receipt_number', { ascending: false });
     if (filterStart) q = q.gte('date', filterStart);
     if (filterEnd) q = q.lte('date', filterEnd);
     if (filterBrand) q = q.eq('sub_brand', filterBrand);
     const { data } = await q;
     setReceipts((data || []) as PaymentReceipt[]);
     setLoading(false);
-  }, [filterBrand, filterEnd, filterStart]);
+  }, [filterBrand, filterEnd, filterStart, enabled]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Fetch the active receipt filter when it changes.

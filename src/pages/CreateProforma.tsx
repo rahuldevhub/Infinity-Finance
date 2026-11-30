@@ -1,9 +1,9 @@
+import { PageSkeleton } from '../components/ui/PageSkeleton';
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Trash2, ArrowLeft, Download, Send } from 'lucide-react';
 import { useProforma, generateProformaNumber } from '../hooks/useProforma';
 import type { ProformaItem, ProformaInvoice } from '../hooks/useProforma';
-import { ProformaPDF } from '../components/proforma/ProformaPDF';
 import { useClients } from '../hooks/useClients';
 import { useBusinessSettings } from '../hooks/useBusinessSettings';
 import { useAuth } from '../hooks/useAuth';
@@ -73,7 +73,7 @@ export function CreateProforma() {
   const prefillQuotationId = searchParams.get('quotation_id');
 
   const { user } = useAuth();
-  const { createProforma, updateProforma } = useProforma();
+  const { createProforma, updateProforma } = useProforma({ enabled: false });
   const { clients, createClient } = useClients();
   const { settings } = useBusinessSettings();
 
@@ -360,6 +360,7 @@ export function CreateProforma() {
     if (!savedProforma || !settings) return;
     setDownloading(true);
     try {
+      const { ProformaPDF } = await import('../components/proforma/ProformaPDF');
       const clientForPDF = selectedClient
         ? { ...selectedClient }
         : useManualClient && clientNameOverride
@@ -413,6 +414,7 @@ export function CreateProforma() {
 
     setDownloading(true);
     try {
+      const { ProformaPDF } = await import('../components/proforma/ProformaPDF');
       await downloadPDFFile(
         <ProformaPDF proforma={preview} businessSettings={settings} template="modern" />,
         `Proforma-${preview.proforma_number || 'Preview'}.pdf`,
@@ -427,7 +429,7 @@ export function CreateProforma() {
 
   if (savedProforma) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-full bg-slate-50/70">
         <TopBar title={isEditing ? 'Edit Proforma' : 'New Proforma Invoice'} />
         <div className="max-w-lg mx-auto mt-20 text-center px-4">
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -457,20 +459,18 @@ export function CreateProforma() {
 
   if (loadingEdit) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-full bg-slate-50/70">
         <TopBar title="Edit Proforma Invoice" />
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-        </div>
+        <PageSkeleton form />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-full bg-slate-50/70">
       <TopBar title={isEditing ? 'Edit Proforma Invoice' : 'New Proforma Invoice'} />
 
-      <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+      <div className="max-w-6xl mx-auto px-4 md:px-8 py-6 pb-28 lg:pb-8 space-y-6">
 
         {/* Back link */}
         <button
@@ -486,9 +486,9 @@ export function CreateProforma() {
         )}
 
         {/* ── Proforma Details ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Proforma Details</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Card padding={false} className="min-w-0 p-5 sm:p-6">
+          <h3 className="text-base font-semibold text-gray-900 mb-4">Proforma Details</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Proforma Number</label>
               <Input
@@ -527,11 +527,11 @@ export function CreateProforma() {
             </div>
           </div>
         </Card>
-
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
         {/* ── Client ── */}
-        <Card>
+        <Card padding={false} className="min-w-0 p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-gray-700">Client</h3>
+            <h3 className="text-base font-semibold text-gray-900">Client</h3>
             <button
               type="button"
               onClick={() => {
@@ -588,10 +588,9 @@ export function CreateProforma() {
             </div>
           )}
         </Card>
-
         {/* ── Linked Document ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Linked Quotation <span className="text-gray-400 font-normal">(optional)</span></h3>
+        <Card padding={false} className="min-w-0 p-5 sm:p-6">
+          <h3 className="text-base font-semibold text-gray-900 mb-4">Linked Quotation <span className="text-gray-400 font-normal">(optional)</span></h3>
           <select
             value={linkedQuotationId || ''}
             onChange={e => {
@@ -609,18 +608,18 @@ export function CreateProforma() {
             ))}
           </select>
           {selectedQuotation && (
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-4 gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
               <div><p className="text-xs text-gray-400">Quotation</p><p className="font-semibold text-gray-800">{selectedQuotation.quotation_number}</p></div>
               <div><p className="text-xs text-gray-400">Client</p><p className="font-medium text-gray-700">{selectedQuotation.client?.name || 'Not linked'}</p></div>
               <div><p className="text-xs text-gray-400">Project</p><p className="font-medium text-gray-700 truncate">{selectedQuotation.title || 'Untitled'}</p></div>
-              <div className="sm:text-right"><p className="text-xs text-gray-400">Total / status</p><p className="font-semibold text-gray-800">{formatCurrency(selectedQuotation.total_amount)} · {selectedQuotation.status}</p></div>
+              <div className="sm:text-left"><p className="text-xs text-gray-400">Total / status</p><p className="font-semibold text-gray-800">{formatCurrency(selectedQuotation.total_amount)} · {selectedQuotation.status}</p></div>
             </div>
           )}
         </Card>
-
+        </div>
         {/* ── Line Items ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Line Items</h3>
+        <Card padding={false} className="min-w-0 p-5 sm:p-6">
+          <h3 className="text-base font-semibold text-gray-900 mb-4">Line Items</h3>
           <div className="space-y-3 md:hidden">
             {items.map((item, i) => {
               const amount = calculateProformaItemAmount(
@@ -730,11 +729,12 @@ export function CreateProforma() {
             <Plus size={14} /> Add Line Item
           </button>
         </Card>
-
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)] items-start">
+          <div className="min-w-0 space-y-6">
         {/* ── GST Options ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">GST Options</h3>
-          <div className="flex flex-wrap gap-6 items-start">
+        <Card padding={false} className="min-w-0 p-5 sm:p-6">
+          <h3 className="text-base font-semibold text-gray-900 mb-4">GST Options</h3>
+          <div className="flex flex-wrap gap-5 items-start">
             <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
               <input
                 type="checkbox"
@@ -772,7 +772,7 @@ export function CreateProforma() {
                   <select
                     value={placeOfSupplyCode}
                     onChange={e => setPlaceOfSupplyCode(e.target.value)}
-                    className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="max-w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     {[
                       { code: '33', name: 'Tamil Nadu' },
@@ -799,14 +799,30 @@ export function CreateProforma() {
             )}
           </div>
         </Card>
-
+        {/* ── Notes ── */}
+        <Card padding={false} className="min-w-0 p-5 sm:p-6">
+          <h3 className="text-base font-semibold text-gray-900 mb-3">Notes</h3>
+          <textarea
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+            rows={4}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
+            placeholder="Additional notes for the client…"
+          />
+        </Card>
+          </div>
         {/* ── Summary ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Summary</h3>
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Discount</label>
-              <div className="flex max-w-sm">
+        <Card padding={false} className="min-w-0 border border-slate-200 bg-slate-50/70 p-5 sm:p-6">
+          <h3 className="text-base font-semibold text-gray-900 mb-4">Proforma Summary</h3>
+          <div className="min-w-0">
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between text-gray-600">
+                <span>Subtotal</span>
+                <span className="font-medium">{formatCurrency(subtotal)}</span>
+              </div>
+            <div className="my-4 border-y border-gray-200 py-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Discount</label>
+              <div className="flex w-full [&>div]:min-w-0 [&>div]:flex-1">
                 <Input
                   type="number"
                   min="0"
@@ -829,11 +845,7 @@ export function CreateProforma() {
               </div>
               {discountError ? <p className="text-xs text-red-600 mt-1.5">{discountError}</p> : <p className="text-xs text-gray-400 mt-1.5">Discount is deducted before GST.</p>}
             </div>
-            <div className="space-y-2 text-sm rounded-xl border border-gray-200 bg-gray-50 p-4">
-              <div className="flex justify-between text-gray-600">
-                <span>Subtotal</span>
-                <span className="font-medium">{formatCurrency(subtotal)}</span>
-              </div>
+
               <div className="flex justify-between text-gray-600">
                 <span>{discountType === 'percent' ? `Discount (${parsedDiscountValue || 0}%)` : 'Discount'}</span>
                 <span className={discountAmount > 0 ? 'font-medium text-red-600' : 'font-medium'}>{discountAmount > 0 ? '-' : ''}{formatCurrency(discountAmount)}</span>
@@ -863,27 +875,15 @@ export function CreateProforma() {
             )}
             <div className="flex justify-between border-t border-gray-300 pt-3 text-lg font-bold text-gray-900">
               <span>Total Amount</span>
-              <span className="text-red-600">{formatCurrency(totalAmount)}</span>
+              <span className="text-blue-700">{formatCurrency(totalAmount)}</span>
             </div>
               <p className="pt-2 text-xs leading-5 text-gray-500 border-t border-gray-200">{amountToWords(totalAmount)}</p>
             </div>
           </div>
         </Card>
-
-        {/* ── Notes ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Notes</h3>
-          <textarea
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            rows={4}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
-            placeholder="Additional notes for the client…"
-          />
-        </Card>
-
+        </div>
         {/* ── Action Buttons ── */}
-        <div className="sticky bottom-0 z-10 sm:static flex flex-col-reverse sm:flex-row gap-3 justify-end py-3 sm:pb-8 bg-gray-50/95 backdrop-blur sm:bg-transparent sm:backdrop-blur-none">
+        <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap gap-3 justify-end pt-1">
           <Button
             variant="secondary"
             onClick={() => navigate('/proforma')}

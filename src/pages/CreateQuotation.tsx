@@ -1,11 +1,10 @@
+import { PageSkeleton } from '../components/ui/PageSkeleton';
 /* eslint-disable @typescript-eslint/no-explicit-any -- Existing form integrates polymorphic Supabase document payloads. */
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Trash2, ArrowLeft, X, CheckCircle, Download } from 'lucide-react';
-import { pdf } from '@react-pdf/renderer';
 import { useQuotations, generateQuotationNumber } from '../hooks/useQuotations';
 import type { QuotationItem, Quotation } from '../hooks/useQuotations';
-import { QuotationPDF } from '../components/quotation/QuotationPDF';
 import { useClients } from '../hooks/useClients';
 import { useBusinessSettings } from '../hooks/useBusinessSettings';
 import { useAuth } from '../hooks/useAuth';
@@ -111,7 +110,7 @@ export function CreateQuotation() {
   const prefillClientId = searchParams.get('client_id');
 
   const { user } = useAuth();
-  const { createQuotation, updateQuotation } = useQuotations();
+  const { createQuotation, updateQuotation } = useQuotations({ enabled: false });
   const { clients, createClient } = useClients();
   const { settings } = useBusinessSettings();
 
@@ -626,6 +625,7 @@ export function CreateQuotation() {
     if (!savedQuotation || !settings) return;
     setDownloading(true);
     try {
+      const { QuotationPDF } = await import('../components/quotation/QuotationPDF');
       const clientForPDF = selectedClient
         ? {
             name: selectedClient.name,
@@ -645,6 +645,7 @@ export function CreateQuotation() {
             gstin: null,
           }
         : null;
+      const { pdf } = await import('@react-pdf/renderer');
       const blob = await pdf(
         <QuotationPDF quotation={savedQuotation} client={clientForPDF} businessSettings={settings} />
       ).toBlob();
@@ -692,7 +693,7 @@ export function CreateQuotation() {
     return (
       <div>
         <TopBar title="Edit Quotation" />
-        <div className="px-4 md:px-6 py-6 text-sm text-gray-500">Loading quotation...</div>
+        <PageSkeleton form />
       </div>
     );
   }

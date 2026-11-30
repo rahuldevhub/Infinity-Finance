@@ -26,6 +26,8 @@
     "src/domain/dashboardSourceScope.ts",
     "src/utils/amountToWords.ts",
     "src/utils/withFallback.ts",
+    "src/utils/requestCache.ts",
+    "tests/requestCache.test.ts",
     "src/types/index.ts",
     "tests/paymentCalculations.test.ts",
     "tests/clientWorkspace.test.ts",

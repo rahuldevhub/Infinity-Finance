@@ -41,15 +41,15 @@ const INK = '#172033';
 
 const IN_CATEGORIES = [
   'Client Payment',
-  'Advance Received',
   'Personal Transfer In',
-  'Loan Received',
-  'Investment',
   'Other Income',
 ];
 
 const OUT_CATEGORIES = [
   'Vendor Payment',
+  'Ads',
+  'Printer',
+  'Courier',
   'Salary',
   'Rent',
   'Travel',
@@ -61,7 +61,7 @@ const OUT_CATEGORIES = [
   'Other Expense',
 ];
 
-const ALL_CATEGORIES = Array.from(new Set([...IN_CATEGORIES, ...OUT_CATEGORIES])).sort();
+const ALL_CATEGORIES = Array.from(new Set([...IN_CATEGORIES, ...OUT_CATEGORIES, 'Advance Received', 'Loan Received'])).sort();
 
 const SUB_BRANDS = ['Ritera Publishing', 'Ratixinfo Tech', 'Personal'];
 
@@ -174,7 +174,7 @@ export function CashFlow() {
   const [month, setMonth] = useState(today.getMonth());
 
   const { start, end } = getMonthRange(year, month);
-  const { transactions, loading, openingBalance, createTransactions, updateTransactionWithFee, getTransactionFee, deleteTransaction } = useCashFlow({ start, end, company });
+  const { transactions, loading, error: loadError, openingBalance, createTransactions, updateTransactionWithFee, getTransactionFee, deleteTransaction } = useCashFlow({ start, end, company });
 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(defaultForm());
@@ -252,22 +252,22 @@ export function CashFlow() {
     perDay[d][t.type] += t.amount;
   });
 
-  let running = openingBalance;
-  const series: DayPoint[] = Array.from({ length: lastDay }, (_, i) => {
+  const series = Array.from({ length: lastDay }, (_, i) => i).reduce<DayPoint[]>((points, i) => {
     const day = i + 1;
     const dIn = perDay[day]?.in ?? 0;
     const dOut = perDay[day]?.out ?? 0;
-    running += dIn - dOut;
+    const balance = (points.at(-1)?.Balance ?? openingBalance) + dIn - dOut;
     const dateObj = new Date(year, month, day);
-    return {
+    points.push({
       day,
       label: format(dateObj, 'd MMM'),
       fullLabel: format(dateObj, 'd MMM yyyy'),
       In: dIn,
       Out: dOut,
-      Balance: running,
-    };
-  });
+      Balance: balance,
+    });
+    return points;
+  }, []);
   const lastPointIndex = series.length - 1;
 
   // ── Top transactions ────────────────────────────────────────────────────
@@ -453,6 +453,7 @@ export function CashFlow() {
       />
 
       <div className="px-4 md:px-6 py-6 space-y-6">
+        {loadError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">Cash flow could not be refreshed. Check your connection and reload.<button type="button" className="font-semibold underline" onClick={() => window.location.reload()}>Reload</button></div>}
 
         {/* ================================================================
             MOBILE — purpose-built Cash Flow experience (< md)
@@ -500,7 +501,7 @@ export function CashFlow() {
 
           {/* Closing balance — hero metric */}
           {loading ? (
-            <div className="h-[132px] card-surface animate-pulse" />
+            <div className="h-[132px] card-surface skeleton" />
           ) : (
             <div className="card-surface p-5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Closing Balance</p>
@@ -537,7 +538,7 @@ export function CashFlow() {
 
           {/* Cash Movement chart */}
           {loading ? (
-            <div className="h-[280px] card-surface animate-pulse" />
+            <div className="h-[280px] card-surface skeleton" />
           ) : (
             <div className="card-surface p-4">
               <h3 className="text-sm font-semibold" style={{ color: INK }}>Cash Movement</h3>
@@ -688,7 +689,7 @@ export function CashFlow() {
             <div className="space-y-2">
               {loading ? (
                 Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="card-surface p-3.5 flex items-center gap-3 animate-pulse">
+                  <div key={i} className="card-surface p-3.5 flex items-center gap-3 skeleton">
                     <div className="w-10 h-10 rounded-full bg-gray-100 shrink-0" />
                     <div className="flex-1 space-y-2">
                       <div className="h-3.5 bg-gray-100 rounded w-2/3" />
@@ -789,7 +790,7 @@ export function CashFlow() {
 
         {/* Financial Summary Strip — one unified panel */}
         {loading ? (
-          <div className="h-[92px] card-surface animate-pulse" />
+          <div className="h-[92px] card-surface skeleton" />
         ) : (
           <div className="card-surface flex overflow-x-auto sm:overflow-visible divide-x divide-gray-100 snap-x snap-mandatory">
             <SummaryItem Icon={Scale} label="Opening Balance" value={openingBalance} negative />
@@ -803,10 +804,10 @@ export function CashFlow() {
         {/* Cash Movement chart + supporting insights */}
         {loading ? (
           <div className="grid grid-cols-1 lg:grid-cols-[1.8fr_1fr] gap-5">
-            <div className="card-surface animate-pulse" />
+            <div className="card-surface skeleton" />
             <div className="flex flex-col gap-5">
-              <div className="h-[220px] card-surface animate-pulse" />
-              <div className="h-[190px] card-surface animate-pulse" />
+              <div className="h-[220px] card-surface skeleton" />
+              <div className="h-[190px] card-surface skeleton" />
             </div>
           </div>
         ) : (
@@ -1019,7 +1020,7 @@ export function CashFlow() {
                     <tr key={i}>
                       {Array.from({ length: 6 }).map((__, j) => (
                         <td key={j} className="px-5 py-4">
-                          <div className="h-4 bg-gray-200 rounded animate-pulse" />
+                          <div className="h-4 bg-gray-200 rounded skeleton" />
                         </td>
                       ))}
                     </tr>
@@ -1165,6 +1166,9 @@ export function CashFlow() {
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500"
             >
+              {editingTransaction && form.type === editingTransaction.type && !(form.type === 'in' ? IN_CATEGORIES : OUT_CATEGORIES).includes(form.category) && (
+                <option value={form.category}>{form.category} (existing)</option>
+              )}
               {(form.type === 'in' ? IN_CATEGORIES : OUT_CATEGORIES).map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}

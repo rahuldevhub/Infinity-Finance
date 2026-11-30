@@ -26,7 +26,7 @@ export function saveLogo(brand: 'ritera' | 'ratixinfo', base64: string): void {
 export function removeLogo(brand: 'ritera' | 'ratixinfo'): void {
   try {
     localStorage.removeItem(LOGO_KEYS[brand]);
-  } catch {}
+  } catch { /* Storage can be unavailable in private browsing. */ }
 }
 
 // Convert File to base64

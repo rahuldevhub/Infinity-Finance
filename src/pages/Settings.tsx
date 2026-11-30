@@ -1,3 +1,4 @@
+import { PageSkeleton } from '../components/ui/PageSkeleton';
 import { useState, useEffect, useRef } from 'react';
 import { useBusinessSettings } from '../hooks/useBusinessSettings';
 import { TopBar } from '../components/layout/TopBar';
@@ -26,17 +27,13 @@ export function Settings() {
   const [saved, setSaved] = useState(false);
 
   // Logo state
-  const [logoRitera, setLogoRitera] = useState<string | null>(null);
+  const [logoRitera, setLogoRitera] = useState<string | null>(() => getLogo('ritera'));
   const [logoRiteraSize, setLogoRiteraSize] = useState(0);
-  const [logoRatixinfo, setLogoRatixinfo] = useState<string | null>(null);
+  const [logoRatixinfo, setLogoRatixinfo] = useState<string | null>(() => getLogo('ratixinfo'));
   const [logoRatixinfoSize, setLogoRatixinfoSize] = useState(0);
   const riteraFileRef = useRef<HTMLInputElement>(null);
   const ratixFileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    setLogoRitera(getLogo('ritera'));
-    setLogoRatixinfo(getLogo('ratixinfo'));
-  }, []);
 
   async function handleLogoUpload(brand: 'ritera' | 'ratixinfo', file: File) {
     const base64 = await fileToBase64(file);
@@ -52,6 +49,7 @@ export function Settings() {
 
   useEffect(() => {
     if (settings) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate the editable form from remote settings.
       setForm({
         gst_name: settings.gst_name,
         gstin: settings.gstin,
@@ -99,7 +97,7 @@ export function Settings() {
     return (
       <div>
         <TopBar title="Settings" />
-        <div className="px-4 md:px-6 py-12 text-center text-gray-400">Loading settings...</div>
+        <PageSkeleton form />
       </div>
     );
   }

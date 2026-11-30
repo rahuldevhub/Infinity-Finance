@@ -1,10 +1,10 @@
+import { PageSkeleton } from '../components/ui/PageSkeleton';
 /* eslint-disable @typescript-eslint/no-explicit-any -- Existing form integrates polymorphic Supabase document payloads. */
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Download, Mail, CheckCircle, AlertCircle } from 'lucide-react';
 import { useReceipts, generateReceiptNumber } from '../hooks/useReceipts';
 import type { PaymentMode } from '../hooks/useReceipts';
-import ReceiptPDF from '../components/receipt/ReceiptPDF';
 import { useClients } from '../hooks/useClients';
 import { useBusinessSettings } from '../hooks/useBusinessSettings';
 import { useAuth } from '../hooks/useAuth';
@@ -14,6 +14,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
 import { formatCurrency, toLocalDateString } from '../utils/formatters';
+import { amountToWords } from '../utils/amountToWords';
 import { sendReceiptEmail } from '../utils/sendReceiptEmail';
 import { supabase } from '../lib/supabase';
 import { useProjectPayments } from '../hooks/useProjectPayments';
@@ -22,13 +23,15 @@ import { downloadPDF as downloadPDFFile } from '../utils/downloadPDF';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
-const PAYMENT_MODES: PaymentMode[] = ['cash', 'bank', 'upi', 'card', 'razorpay', 'cheque'];
+const PAYMENT_MODES: PaymentMode[] = ['cash', 'bank', 'upi', 'razorpay', 'cheque'];
 
 const MODE_LABELS: Record<PaymentMode, string> = {
   cash: 'Cash', bank: 'Bank', upi: 'UPI', card: 'Card', razorpay: 'Razorpay', cheque: 'Cheque',
 };
 
 const SUB_BRANDS = ['Ritera Publishing', 'Ratixinfo Tech'];
+
+const PAYMENT_STAGES = ['Advance Payment', 'First Payment', 'Second Payment', 'Third Payment', 'Fourth Payment', 'Final Payment'];
 
 const DEFAULT_NOTES = 'Thank you for your payment. We look forward to serving you.';
 
@@ -48,7 +51,7 @@ export function CreateReceipt() {
   const prefillTowards = searchParams.get('towards');
 
   const { user } = useAuth();
-  const { createReceipt, updateReceipt } = useReceipts();
+  const { createReceipt, updateReceipt } = useReceipts({ enabled: false });
   const { clients, createClient } = useClients();
   const { settings } = useBusinessSettings();
 
@@ -344,6 +347,7 @@ export function CreateReceipt() {
     if (!savedReceipt || !settings) return;
     setDownloading(true);
     try {
+      const { default: ReceiptPDF } = await import('../components/receipt/ReceiptPDF');
       const clientForPDF = selectedClient
         ? { ...selectedClient }
         : useManualClient && clientNameOverride
@@ -363,7 +367,7 @@ export function CreateReceipt() {
 
   if (savedReceipt) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-full bg-gray-50">
         <TopBar title="New Payment Receipt" />
         <div className="max-w-lg mx-auto mt-20 text-center px-4">
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -406,20 +410,18 @@ export function CreateReceipt() {
 
   if (loadingEdit) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-full bg-gray-50">
         <TopBar title="Edit Receipt" />
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-        </div>
+        <PageSkeleton form />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-full bg-gray-50">
       <TopBar title={isEditing ? 'Edit Receipt' : 'New Payment Receipt'} />
 
-      <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 pt-5 pb-32 lg:pb-5 space-y-4">
 
         {/* Back link */}
         <button
@@ -453,9 +455,9 @@ export function CreateReceipt() {
         )}
 
         {/* ── Receipt Details ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Receipt Details</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Card padding={false} className="p-4 lg:p-5">
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">Receipt Details</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Receipt Number</label>
               <Input
@@ -483,9 +485,11 @@ export function CreateReceipt() {
           </div>
         </Card>
 
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4 items-start">
+          <div className="contents lg:block lg:min-w-0 lg:space-y-4">
         {/* ── Client ── */}
-        <Card>
-          <div className="flex items-center justify-between mb-4">
+        <Card padding={false} className="order-1 p-4 lg:order-none lg:p-5">
+          <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-gray-700">Client</h3>
             <button
               type="button"
@@ -520,7 +524,7 @@ export function CreateReceipt() {
           )}
 
           {/* Email field */}
-          <div className="mt-4">
+          <div className="mt-3">
             <label className="block text-xs font-medium text-gray-600 mb-1">
               <span className="flex items-center gap-1.5">
                 <Mail size={12} className="text-gray-400" />
@@ -552,11 +556,46 @@ export function CreateReceipt() {
           )}
         </Card>
 
+        {/* ── Towards ── */}
+        <Card padding={false} className="order-4 p-4 lg:order-none lg:p-5">
+          <label htmlFor="receipt-payment-towards" className="block text-sm font-semibold text-gray-700 mb-3">
+            Payment Towards <span className="font-normal text-gray-400">(optional)</span>
+          </label>
+          <select
+            id="receipt-payment-towards"
+            value={towards}
+            onChange={e => setTowards(e.target.value)}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">Select payment stage</option>
+            {towards && !PAYMENT_STAGES.some(stage => stage.toLowerCase() === towards.toLowerCase()) && (
+              <option value={towards}>{towards}</option>
+            )}
+            {PAYMENT_STAGES.map(stage => (
+              <option key={stage} value={stage.toLowerCase() === towards.toLowerCase() ? towards : stage}>{stage}</option>
+            ))}
+          </select>
+        </Card>
+
+        {/* ── Notes ── */}
+        <Card padding={false} className="order-5 p-4 lg:order-none lg:p-5">
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">Notes</h3>
+          <textarea
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+            rows={3}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
+            placeholder="Additional notes…"
+          />
+        </Card>
+
+          </div>
+          <div className="contents lg:block lg:min-w-0 lg:space-y-4">
         {/* ── Amount ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Amount Received</h3>
+        <Card padding={false} className="order-2 p-4 lg:order-none lg:p-5">
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">Amount Received</h3>
           {linkedProjectId && installments.length > 0 && (
-            <div className="mb-4">
+            <div className="mb-3">
               <label className="block text-xs font-medium text-gray-600 mb-1">Payment installment</label>
               <select
                 value={linkedScheduleItemId || ''}
@@ -589,16 +628,16 @@ export function CreateReceipt() {
               value={amount}
               onChange={e => setAmount(e.target.value)}
               placeholder="0.00"
-              className="w-full border border-gray-300 rounded-lg pl-14 pr-4 py-3 text-2xl font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full border border-gray-300 rounded-lg pl-14 pr-4 py-2.5 text-2xl font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
-          {amount && !isNaN(parseFloat(amount)) && parseFloat(amount) > 0 && (
-            <p className="text-xs text-gray-400 mt-2">{formatCurrency(parseFloat(amount))}</p>
+          {amount && Number.isFinite(parseFloat(amount)) && parseFloat(amount) > 0 && (
+            <p className="mt-2 text-xs leading-relaxed text-gray-500">{amountToWords(parseFloat(amount))}</p>
           )}
         </Card>
 
         {/* ── Payment Mode ── */}
-        <Card>
+        <Card padding={false} className="order-3 p-4 lg:order-none lg:p-5">
           <h3 className="text-sm font-semibold text-gray-700 mb-3">Payment Mode</h3>
           <div className="flex flex-wrap gap-2">
             {PAYMENT_MODES.map(mode => (
@@ -618,7 +657,7 @@ export function CreateReceipt() {
           </div>
 
           {(paymentMode === 'bank' || paymentMode === 'upi' || paymentMode === 'cheque' || paymentMode === 'razorpay' || paymentMode === 'card') && (
-            <div className="mt-4">
+            <div className="mt-3">
               <label className="block text-xs font-medium text-gray-600 mb-1">
                 {paymentMode === 'cheque' ? 'Cheque Number' :
                  paymentMode === 'upi' ? 'UPI Transaction ID' :
@@ -639,32 +678,11 @@ export function CreateReceipt() {
           )}
         </Card>
 
-        {/* ── Towards ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">
-            Payment Towards <span className="font-normal text-gray-400">(optional)</span>
-          </h3>
-          <Input
-            value={towards}
-            onChange={e => setTowards(e.target.value)}
-            placeholder="e.g. PRF-2025-0001, advance payment, project name…"
-          />
-        </Card>
-
-        {/* ── Notes ── */}
-        <Card>
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Notes</h3>
-          <textarea
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            rows={3}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
-            placeholder="Additional notes…"
-          />
-        </Card>
+          </div>
+        </div>
 
         {/* ── Action Buttons ── */}
-        <div className="flex gap-3 justify-end pb-8">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
           <Button variant="secondary" onClick={() => navigate(linkedProjectId ? `/projects/${linkedProjectId}` : '/receipts')} disabled={saving}>
             Cancel
           </Button>

@@ -57,6 +57,7 @@ export interface Quotation {
 }
 
 interface Filters {
+  enabled?: boolean;
   start?: string;
   end?: string;
   sub_brand?: string;
@@ -65,13 +66,15 @@ interface Filters {
 
 export function useQuotations(filters?: Filters) {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
-  const [loading, setLoading] = useState(true);
+  const enabled = filters?.enabled !== false;
+  const [loading, setLoading] = useState(enabled);
   const filterStart = filters?.start;
   const filterEnd = filters?.end;
   const filterBrand = filters?.sub_brand;
   const filterStatus = filters?.status;
 
   const fetch = useCallback(async () => {
+    if (!enabled) { setLoading(false); return; }
     setLoading(true);
     let q = supabase
       .from('quotations')
@@ -85,7 +88,7 @@ export function useQuotations(filters?: Filters) {
     if (error) throw error;
     setQuotations((data || []) as Quotation[]);
     setLoading(false);
-  }, [filterBrand, filterEnd, filterStart, filterStatus]);
+  }, [filterBrand, filterEnd, filterStart, filterStatus, enabled]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Fetch the active quotation filter when it changes.

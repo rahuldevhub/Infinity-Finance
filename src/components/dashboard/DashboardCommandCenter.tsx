@@ -363,7 +363,7 @@ export function RecentActivity({ items }: { items: DashboardActivityItem[] }) {
 }
 
 export function DashboardLoading() {
-  return <div className="space-y-5" aria-live="polite" aria-label="Loading dashboard"><div className="h-72 animate-pulse rounded-3xl bg-gray-100" /><div className="grid gap-5 xl:grid-cols-2"><div className="h-80 animate-pulse rounded-2xl bg-gray-100" /><div className="h-80 animate-pulse rounded-2xl bg-gray-100" /></div></div>;
+  return <div className="space-y-5" aria-live="polite" aria-label="Loading dashboard"><div className="h-72 skeleton rounded-3xl bg-gray-100" /><div className="grid gap-5 xl:grid-cols-2"><div className="h-80 skeleton rounded-2xl bg-gray-100" /><div className="h-80 skeleton rounded-2xl bg-gray-100" /></div></div>;
 }
 
 export function DashboardFatalError({ onRetry }: { onRetry: () => void }) {

@@ -1,6 +1,7 @@
+import { MonthNavigator } from '../components/ui/MonthNavigator';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Download, CheckCircle, Eye, Trash2, BadgeCheck, Pencil, ChevronDown } from 'lucide-react';
+import { Plus, Download, CheckCircle, Trash2, BadgeCheck, Pencil, ChevronDown } from 'lucide-react';
 import { usePDFDownload } from '../hooks/usePDFDownload';
 import { useInvoices } from '../hooks/useInvoices';
 import { useBusinessSettings } from '../hooks/useBusinessSettings';
@@ -9,8 +10,6 @@ import { TopBar } from '../components/layout/TopBar';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Modal } from '../components/ui/Modal';
-import { InvoicePDF } from '../components/invoice/InvoicePDF';
-import { NonGSTInvoicePDF } from '../components/invoice/NonGSTInvoicePDF';
 import { formatCurrency, formatDate, getMonthRange } from '../utils/formatters';
 
 
@@ -23,7 +22,6 @@ export function Invoices() {
   const [filterMonth, setFilterMonth] = useState(today.getMonth());
   const [filterBrand, setFilterBrand] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-  const [viewInvoice, setViewInvoice] = useState<Invoice | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [toast, setToast] = useState('');
 
@@ -39,19 +37,17 @@ export function Invoices() {
   const gstInvoices = invoices.filter(i => i.invoice_type !== 'non_gst');
   const nonGstInvoices = invoices.filter(i => i.invoice_type === 'non_gst');
   const displayedInvoices = activeTab === 'gst' ? gstInvoices : nonGstInvoices;
+  const displayedTotal = displayedInvoices.reduce((sum, invoice) => sum + Number(invoice.total_amount || 0), 0);
 
-  const months = Array.from({ length: 12 }, (_, i) => ({
-    value: String(i),
-    label: new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' }),
-  }));
-  const years = [today.getFullYear() - 1, today.getFullYear()].map(y => ({ value: String(y), label: String(y) }));
 
   async function handleDownloadPDF(inv: Invoice) {
     if (!settings) return;
-    const element = inv.invoice_type === 'non_gst'
-      ? <NonGSTInvoicePDF invoice={inv} settings={settings} />
-      : <InvoicePDF invoice={inv} settings={settings} />;
-    await downloadPDF(element, `${inv.invoice_number}.pdf`);
+    await downloadPDF(async () => {
+      const PDF = inv.invoice_type === 'non_gst'
+        ? (await import('../components/invoice/NonGSTInvoicePDF')).NonGSTInvoicePDF
+        : (await import('../components/invoice/InvoicePDF')).InvoicePDF;
+      return { document: <PDF invoice={inv} settings={settings} /> };
+    }, `${inv.invoice_number}.pdf`);
   }
 
   async function handleMarkPaid(invoice: Invoice) {
@@ -96,20 +92,7 @@ export function Invoices() {
 
         {/* Filters */}
         <div className="flex flex-wrap gap-3">
-          <select
-            value={filterMonth}
-            onChange={e => setFilterMonth(Number(e.target.value))}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {months.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-          </select>
-          <select
-            value={filterYear}
-            onChange={e => setFilterYear(Number(e.target.value))}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {years.map(y => <option key={y.value} value={y.value}>{y.label}</option>)}
-          </select>
+          <MonthNavigator year={filterYear} month={filterMonth} onChange={(nextYear, nextMonth) => { setFilterYear(nextYear); setFilterMonth(nextMonth); }} />
           <select
             value={filterBrand}
             onChange={e => setFilterBrand(e.target.value)}
@@ -153,7 +136,7 @@ export function Invoices() {
                     <tr key={i}>
                       {Array.from({ length: 7 }).map((_, j) => (
                         <td key={j} className="px-4 py-3">
-                          <div className="h-4 bg-gray-200 rounded animate-pulse" />
+                          <div className="h-4 bg-gray-200 rounded skeleton" />
                         </td>
                       ))}
                     </tr>
@@ -201,9 +184,6 @@ export function Invoices() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => setViewInvoice(inv)} className="p-1.5 rounded hover:bg-gray-100 text-gray-500" title="View">
-                          <Eye size={15} />
-                        </button>
                         <button onClick={() => navigate(`/invoices/${inv.id}/edit`)} className="p-1.5 rounded hover:bg-blue-50 text-blue-500" title="Edit">
                           <Pencil size={15} />
                         </button>
@@ -232,121 +212,24 @@ export function Invoices() {
                   </tr>
                 ))}
               </tbody>
+              {!loading && (
+                <tfoot>
+                  <tr className="border-t-2 border-gray-200 bg-gray-50">
+                    <td colSpan={3} className="px-4 py-3 text-xs font-semibold text-gray-500">
+                      {displayedInvoices.length} invoice{displayedInvoices.length !== 1 ? 's' : ''}
+                    </td>
+                    <td className="hidden md:table-cell" />
+                    <td className="px-4 py-3 text-right font-bold text-gray-900">
+                      {formatCurrency(displayedTotal)}
+                    </td>
+                    <td colSpan={2} />
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
         </Card>
       </div>
-
-      {/* View Modal */}
-      {viewInvoice && (
-        <Modal isOpen={!!viewInvoice} onClose={() => setViewInvoice(null)} title={`Invoice ${viewInvoice.invoice_number}`} size="lg">
-          <div className="space-y-4 text-sm">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-xs text-gray-500">Client</p>
-                <p className="font-semibold">{viewInvoice.client?.name}</p>
-                {viewInvoice.client?.gstin && <p className="text-xs text-gray-500">{viewInvoice.client.gstin}</p>}
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">Date</p>
-                <p className="font-semibold">{formatDate(viewInvoice.invoice_date)}</p>
-              </div>
-              <div>
-                <p className="text-xs text-gray-500">Sub-brand</p>
-                <p className="font-semibold">{viewInvoice.sub_brand}</p>
-              </div>
-              {viewInvoice.invoice_type !== 'non_gst' && (
-                <div>
-                  <p className="text-xs text-gray-500">Place of Supply</p>
-                  <p className="font-semibold">{viewInvoice.place_of_supply}</p>
-                </div>
-              )}
-              {viewInvoice.invoice_type === 'non_gst' && (
-                <div>
-                  <p className="text-xs text-gray-500">Type</p>
-                  <p className="font-semibold text-gray-500">Non-GST Receipt</p>
-                </div>
-              )}
-            </div>
-
-            <div className="overflow-x-auto rounded-lg border border-gray-200">
-            <table className="w-full min-w-[640px] text-xs">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-3 py-2 text-left">Description</th>
-                  <th className="px-3 py-2 text-right">Qty</th>
-                  <th className="px-3 py-2 text-right">Rate</th>
-                  {viewInvoice.invoice_type !== 'non_gst' && (
-                    <>
-                      <th className="px-3 py-2 text-right">Taxable</th>
-                      <th className="px-3 py-2 text-right">GST</th>
-                    </>
-                  )}
-                  <th className="px-3 py-2 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {viewInvoice.items.map((item, i) => (
-                  <tr key={i}>
-                    <td className="px-3 py-2">{item.description}</td>
-                    <td className="px-3 py-2 text-right">{item.quantity} {item.unit}</td>
-                    <td className="px-3 py-2 text-right">{formatCurrency(item.rate)}</td>
-                    {viewInvoice.invoice_type !== 'non_gst' && (
-                      <>
-                        <td className="px-3 py-2 text-right">{formatCurrency(item.taxable_value)}</td>
-                        <td className="px-3 py-2 text-right">{item.gst_rate}%</td>
-                      </>
-                    )}
-                    <td className="px-3 py-2 text-right font-semibold">{formatCurrency(item.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-
-            <div className="flex justify-end">
-              <div className="w-56 space-y-2 text-sm">
-                {viewInvoice.invoice_type !== 'non_gst' ? (
-                  <>
-                    <div className="flex justify-between"><span className="text-gray-500">Taxable Value</span><span>{formatCurrency(viewInvoice.taxable_value)}</span></div>
-                    {!viewInvoice.is_igst && (
-                      <>
-                        <div className="flex justify-between"><span className="text-gray-500">CGST</span><span>{formatCurrency(viewInvoice.cgst_amount)}</span></div>
-                        <div className="flex justify-between"><span className="text-gray-500">SGST</span><span>{formatCurrency(viewInvoice.sgst_amount)}</span></div>
-                      </>
-                    )}
-                    {viewInvoice.is_igst && (
-                      <div className="flex justify-between"><span className="text-gray-500">IGST</span><span>{formatCurrency(viewInvoice.igst_amount)}</span></div>
-                    )}
-                  </>
-                ) : (
-                  <div className="flex justify-between"><span className="text-gray-500">Subtotal</span><span>{formatCurrency(viewInvoice.taxable_value)}</span></div>
-                )}
-                <div className="flex justify-between font-bold text-base border-t border-gray-200 pt-2">
-                  <span>Grand Total</span><span className="text-blue-700">{formatCurrency(viewInvoice.total_amount)}</span>
-                </div>
-              </div>
-            </div>
-
-            {viewInvoice.invoice_type === 'non_gst' && (
-              <p className="text-xs text-gray-400 italic">This is not a tax invoice. No GST has been charged.</p>
-            )}
-
-            <div className="flex flex-wrap gap-2 pt-2">
-              {settings && (
-                <Button onClick={() => handleDownloadPDF(viewInvoice)} disabled={pdfLoading}>
-                  <Download size={16} /> {pdfLoading ? 'Generating…' : 'Download PDF'}
-                </Button>
-              )}
-              {viewInvoice.payment_status !== 'paid' && (
-                <Button variant="secondary" onClick={() => { void handleMarkPaid(viewInvoice); setViewInvoice(null); }}>
-                  <CheckCircle size={16} /> {viewInvoice.project_id ? 'Record Payment' : 'Mark as Paid'}
-                </Button>
-              )}
-            </div>
-          </div>
-        </Modal>
-      )}
 
       {/* Toast */}
       {toast && (

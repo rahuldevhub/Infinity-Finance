@@ -1,6 +1,4 @@
-import { pdf } from '@react-pdf/renderer'
 import type { ReactElement } from 'react'
-import { registerPDFFonts } from './pdfFonts'
 import { withFallback } from './withFallback'
 
 export interface PDFGenerationResult {
@@ -9,6 +7,7 @@ export interface PDFGenerationResult {
 }
 
 async function renderPDF(document: ReactElement): Promise<Blob> {
+  const { pdf } = await import('@react-pdf/renderer')
   const pdfInstance = pdf()
   pdfInstance.updateContainer(document)
   const blob = await pdfInstance.toBlob()
@@ -20,6 +19,7 @@ export async function generatePDFBlob(
   document: ReactElement,
   fallbackDocument?: ReactElement
 ): Promise<PDFGenerationResult> {
+  const { registerPDFFonts } = await import('./pdfFonts')
   registerPDFFonts()
   const result = await withFallback(
     () => renderPDF(document),
@@ -39,7 +39,6 @@ export async function downloadPDF(
   filename: string,
   fallbackDocument?: ReactElement
 ): Promise<void> {
-  registerPDFFonts()
 
   const safeFilename = filename.endsWith('.pdf') ? filename : `${filename}.pdf`
 

@@ -334,7 +334,7 @@ export function buildDashboardFinancialData(input: {
       return rank[left.timing] - rank[right.timing]
         || (left.timing === 'paid' ? right.invoiceDate.localeCompare(left.invoiceDate) : right.outstanding - left.outstanding);
     })
-    .map(({ invoiceDate: _invoiceDate, ...item }) => item)
+    .map((row) => { const { invoiceDate, ...item } = row; void invoiceDate; return item; })
     .slice(0, 4);
   const receivablesUnavailable = sourceFailureMetric(input.invoices, 'accrual', DEFINITIONS.receivables)
     ?? sourceFailureMetric(input.receipts, 'cash', DEFINITIONS.receivables);

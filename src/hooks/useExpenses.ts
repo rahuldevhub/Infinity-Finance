@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
+import { scopeDashboardRows } from '../domain/dashboardSourceScope';
 import type { Expense } from '../types';
 
 interface ExpenseFilters {
@@ -15,32 +16,38 @@ export function useExpenses(filters?: ExpenseFilters) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const { start, end, category, is_itc_eligible, company } = filters || {};
+
   const fetchExpenses = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       let query = supabase
         .from('expenses')
         .select('*')
         .order('date', { ascending: false });
 
-      if (filters?.start) query = query.gte('date', filters.start);
-      if (filters?.end) query = query.lte('date', filters.end);
-      if (filters?.category) query = query.eq('category', filters.category);
-      if (filters?.is_itc_eligible !== undefined)
-        query = query.eq('is_itc_eligible', filters.is_itc_eligible);
-      if (filters?.company) query = query.eq('company', filters.company);
+      if (start) query = query.gte('date', start);
+      if (end) query = query.lte('date', end);
+      if (category) query = query.eq('category', category);
+      if (is_itc_eligible !== undefined)
+        query = query.eq('is_itc_eligible', is_itc_eligible);
+
 
       const { data, error } = await query;
       if (error) throw error;
-      setExpenses(data || []);
-    } catch (e: any) {
-      setError(e.message);
+      setExpenses(company ? scopeDashboardRows((data || []) as Expense[], company) : data || []);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Expenses could not be loaded.');
     } finally {
       setLoading(false);
     }
-  }, [filters?.start, filters?.end, filters?.category, filters?.is_itc_eligible, filters?.company]);
+  }, [start, end, category, is_itc_eligible, company]);
 
-  useEffect(() => { fetchExpenses(); }, [fetchExpenses]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Load expenses for the selected filters.
+    void fetchExpenses();
+  }, [fetchExpenses]);
 
   async function createExpense(expense: Omit<Expense, 'id' | 'created_at'>) {
     const { data, error } = await supabase.from('expenses').insert([expense]).select().single();

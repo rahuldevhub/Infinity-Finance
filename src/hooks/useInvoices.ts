@@ -5,6 +5,7 @@ import { calculateInvoiceSettlement } from '../domain/invoiceCalculations';
 import { getMissingFinalInvoiceColumn, normalizeInvoiceDiscount, withoutFinalInvoiceColumn } from '../domain/invoiceCompatibility';
 
 interface InvoiceFilters {
+  enabled?: boolean;
   start?: string;
   end?: string;
   sub_brand?: string;
@@ -57,7 +58,8 @@ async function ensureLegacyInvoiceClient(payload: Record<string, unknown>): Prom
 
 export function useInvoices(filters?: InvoiceFilters) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [loading, setLoading] = useState(true);
+  const enabled = filters?.enabled !== false;
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const start = filters?.start;
   const end = filters?.end;
@@ -65,6 +67,7 @@ export function useInvoices(filters?: InvoiceFilters) {
   const paymentStatus = filters?.payment_status;
 
   const fetchInvoices = useCallback(async () => {
+    if (!enabled) { setLoading(false); return; }
     setLoading(true);
     try {
       let query = supabase
@@ -117,7 +120,7 @@ export function useInvoices(filters?: InvoiceFilters) {
     } finally {
       setLoading(false);
     }
-  }, [end, paymentStatus, start, subBrand]);
+  }, [end, paymentStatus, start, subBrand, enabled]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronize the active invoice filters with the database.

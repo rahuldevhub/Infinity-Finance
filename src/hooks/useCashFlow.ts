@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { cashEntriesWithRazorpayFee, razorpayFeeId, legacyRazorpayFee } from '../domain/razorpayFee';
 import { supabase } from '../lib/supabase';
 import { scopeDashboardRows } from '../domain/dashboardSourceScope';
@@ -31,39 +31,45 @@ export function useCashFlow(filters?: Filters) {
   const [loading, setLoading] = useState(true);
   const [openingBalance, setOpeningBalance] = useState(0);
 
+  const start = filters?.start;
+  const end = filters?.end;
+  const type = filters?.type;
+  const company = filters?.company;
+  const request = useRef(0);
+  const [error, setError] = useState<string | null>(null);
+
   const fetch = useCallback(async () => {
+    const current = ++request.current;
     setLoading(true);
-    let q = supabase.from('cash_transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false });
-    if (filters?.start) q = q.gte('date', filters.start);
-    if (filters?.end) q = q.lte('date', filters.end);
-    if (filters?.type) q = q.eq('type', filters.type);
-    const { data } = await q;
-    const periodRows = (data || []) as CashTransaction[];
-    setTransactions(filters?.company ? scopeDashboardRows(periodRows, filters.company) : periodRows);
+    setError(null);
+    try {
+      let query = supabase.from('cash_transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false });
+      if (start) query = query.gte('date', start);
+      if (end) query = query.lte('date', end);
+      if (type) query = query.eq('type', type);
+      const [periodResult, previousResult] = await Promise.all([
+        query,
+        start ? supabase.from('cash_transactions').select('*').lt('date', start) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (current !== request.current) return;
+      const failure = periodResult.error || previousResult.error;
+      if (failure) throw new Error(failure.message);
+      const periodRows = (periodResult.data || []) as CashTransaction[];
+      const previousRows = (previousResult.data || []) as CashTransaction[];
+      const scopedPrevious = company ? scopeDashboardRows(previousRows, company) : previousRows;
+      setTransactions(company ? scopeDashboardRows(periodRows, company) : periodRows);
+      setOpeningBalance(scopedPrevious.reduce((sum, row) => sum + (row.type === 'in' ? Number(row.amount || 0) : -Number(row.amount || 0)), 0));
+    } catch (cause) {
+      if (current === request.current) setError(cause instanceof Error ? cause.message : 'Cash flow could not be loaded.');
+    } finally { if (current === request.current) setLoading(false); }
+  }, [start, end, type, company]);
 
-    // Calculate opening balance: sum of all transactions before the start date
-    if (filters?.start) {
-      const { data: prevData } = await supabase
-        .from('cash_transactions')
-        .select('*')
-        .lt('date', filters.start);
-      const rawPreviousRows = (prevData || []) as CashTransaction[];
-      const previousRows = filters?.company
-        ? scopeDashboardRows(rawPreviousRows, filters.company)
-        : rawPreviousRows;
-      const bal = previousRows.reduce((sum, t) => {
-        const amount = Number(t.amount || 0);
-        return sum + (t.type === 'in' ? amount : -amount);
-      }, 0);
-      setOpeningBalance(bal);
-    } else {
-      setOpeningBalance(0);
-    }
-
-    setLoading(false);
-  }, [filters?.start, filters?.end, filters?.type, filters?.company]);
-
-  useEffect(() => { fetch(); }, [fetch]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronize remote data with the current filters.
+    void fetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Invalidate all outstanding requests, not a DOM ref.
+    return () => { request.current++; };
+  }, [fetch]);
 
   async function createTransactions(rows: Array<Omit<CashTransaction, 'id' | 'created_at'>>) {
     // One insert keeps the payment and fee atomic, including on legacy schemas.
@@ -136,5 +142,5 @@ export function useCashFlow(filters?: Filters) {
     await fetch();
   }
 
-  return { transactions, loading, openingBalance, refetch: fetch, createTransactions, createTransaction, updateTransaction, updateTransactionWithFee, getTransactionFee, deleteTransaction };
+  return { transactions, loading, error, openingBalance, refetch: fetch, createTransactions, createTransaction, updateTransaction, updateTransactionWithFee, getTransactionFee, deleteTransaction };
 }

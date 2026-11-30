@@ -1,3 +1,4 @@
+import { PageSkeleton } from '../components/ui/PageSkeleton';
 /* eslint-disable @typescript-eslint/no-explicit-any -- Existing form integrates polymorphic Supabase document payloads. */
 import { useState, useEffect } from 'react';
 import { COMPANY_LABELS } from '../domain/company';
@@ -59,7 +60,7 @@ export function CreateInvoice() {
   const { id: editId } = useParams<{ id?: string }>();
   const isEditing = Boolean(editId);
   const { user } = useAuth();
-  const { createInvoice, updateInvoice } = useInvoices();
+  const { createInvoice, updateInvoice } = useInvoices({ enabled: false });
   const { clients, createClient } = useClients();
   const { settings } = useBusinessSettings();
 
@@ -377,15 +378,13 @@ export function CreateInvoice() {
     return (
       <div>
         <TopBar title="Edit Invoice" />
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-        </div>
+        <PageSkeleton form />
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="min-h-full bg-slate-50/70">
       <TopBar
         title={isEditing ? 'Edit Invoice' : 'New Invoice'}
         actions={
@@ -395,15 +394,20 @@ export function CreateInvoice() {
         }
       />
 
-      <form onSubmit={handleSubmit} className="px-4 md:px-6 py-6 space-y-6 max-w-5xl">
-        {/* Invoice Type Toggle */}
-        <Card>
-          <h2 className="text-sm font-semibold text-gray-700 mb-3">Invoice Type</h2>
+      <form onSubmit={handleSubmit} className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-28 md:px-8 lg:pb-8">
+        <Card padding={false} className="p-5 sm:p-6">
+          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-gray-900">Invoice Details</h2>
+              <p className="mt-1 text-sm text-gray-500">Set the invoice type, date and billing brand.</p>
+            </div>
+            <div className="shrink-0">
+          <h2 className="text-xs font-medium text-gray-500 mb-2">Invoice Type</h2>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setInvoiceType('gst')}
-              className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 invoiceType === 'gst'
                   ? 'bg-blue-600 text-white'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -414,7 +418,7 @@ export function CreateInvoice() {
             <button
               type="button"
               onClick={() => setInvoiceType('non_gst')}
-              className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 invoiceType === 'non_gst'
                   ? 'bg-blue-600 text-white'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -428,11 +432,8 @@ export function CreateInvoice() {
               A final invoice without GST fields or tax calculations.
             </p>
           )}
-        </Card>
-
-        {/* Invoice Details */}
-        <Card>
-          <h2 className="text-sm font-semibold text-gray-700 mb-4">Invoice Details</h2>
+            </div>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Input
               label="Invoice Number"
@@ -462,15 +463,13 @@ export function CreateInvoice() {
             </div>
           </div>
         </Card>
-
-        {/* Bill To */}
-        <Card>
-          <div className="flex flex-col gap-1 mb-4">
-            <h2 className="text-sm font-semibold text-gray-700">Bill To</h2>
-            <p className="text-xs text-gray-400">Enter invoice details directly. A saved client is optional.</p>
+        <Card padding={false} className="p-5 sm:p-6">
+          <div className="flex flex-col gap-1 mb-5">
+            <h2 className="text-base font-semibold text-gray-900">Bill To</h2>
+            <p className="text-sm text-gray-500">Enter invoice details directly. A saved client is optional.</p>
           </div>
-          <div className="space-y-4">
-            <div className="max-w-xl">
+          <div className="space-y-5">
+            <div className="max-w-lg">
               <label className="text-sm font-medium text-gray-700 block mb-1">Use saved client (optional)</label>
               <ClientSelector
                 clients={clients}
@@ -488,23 +487,19 @@ export function CreateInvoice() {
                 onCreateClient={createClient}
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <Input label="Client Name" required value={billTo.name} onChange={e => setBillTo(current => ({ ...current, name: e.target.value }))} />
               {invoiceType === 'gst' && <Input label="GSTIN (optional)" value={billTo.gstin} onChange={e => setBillTo(current => ({ ...current, gstin: e.target.value }))} />}
               <Input label="Email (optional)" type="email" value={billTo.email} onChange={e => setBillTo(current => ({ ...current, email: e.target.value }))} />
               <Input label="Phone (optional)" value={billTo.phone} onChange={e => setBillTo(current => ({ ...current, phone: e.target.value }))} />
-              <div className="sm:col-span-2">
-                <label className="text-sm font-medium text-gray-700 block mb-1">Billing Address (optional)</label>
-                <textarea value={billTo.address} onChange={e => setBillTo(current => ({ ...current, address: e.target.value }))} rows={2} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
+
             </div>
           </div>
-        </Card>
-
-        {/* Supply Details */}
-        <Card>
-          <h2 className="text-sm font-semibold text-gray-700 mb-4">Supply Details</h2>
-          <div className="max-w-xl flex flex-col gap-1">
+          <div className="mt-5 grid grid-cols-1 gap-5 border-t border-gray-100 pt-5 sm:grid-cols-2">
+              <div className="min-w-0">
+                <label className="text-sm font-medium text-gray-700 block mb-1">Billing Address (optional)</label>
+                <textarea value={billTo.address} onChange={e => setBillTo(current => ({ ...current, address: e.target.value }))} rows={2} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>          <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-gray-700">{invoiceType === 'gst' ? 'Place of Supply *' : 'State (optional)'}</label>
             <select
               value={placeOfSupplyCode}
@@ -518,11 +513,11 @@ export function CreateInvoice() {
             </select>
             {invoiceType === 'gst' && <p className="text-xs text-gray-500">{igst ? 'Inter-state — IGST applies' : 'Intra-state — CGST + SGST applies'}</p>}
           </div>
+          </div>
         </Card>
-
         {/* Line Items */}
-        <Card>
-          <h2 className="text-sm font-semibold text-gray-700 mb-4">Line Items</h2>
+        <Card padding={false} className="min-w-0 p-5 sm:p-6">
+          <h2 className="text-base font-semibold text-gray-900 mb-5">Line Items</h2>
 
           {invoiceType === 'gst' ? (
             <div className="space-y-3">
@@ -623,35 +618,6 @@ export function CreateInvoice() {
                 <Plus size={15} /> Add Line Item
               </Button>
 
-              {/* GST Totals Summary */}
-              <div className="mt-6 border-t border-gray-200 pt-4 flex justify-end">
-                <div className="w-64 space-y-2 text-sm">
-                  <div className="flex justify-between text-gray-600"><span>Subtotal</span><span className="font-medium">{formatCurrency(calculation.subtotal)}</span></div>
-                  {calculation.discountAmount > 0 && <div className="flex justify-between text-red-600"><span>Discount</span><span>-{formatCurrency(calculation.discountAmount)}</span></div>}
-                  <div className="flex justify-between text-gray-600"><span>Taxable Value</span><span className="font-medium">{formatCurrency(calculation.taxableValue)}</span></div>
-                  {!igst ? (
-                    <>
-                      <div className="flex justify-between text-gray-600">
-                        <span>CGST</span>
-                        <span>{formatCurrency(calculation.cgstAmount)}</span>
-                      </div>
-                      <div className="flex justify-between text-gray-600">
-                        <span>SGST</span>
-                        <span>{formatCurrency(calculation.sgstAmount)}</span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex justify-between text-gray-600">
-                      <span>IGST</span>
-                      <span>{formatCurrency(calculation.igstAmount)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between font-bold text-base border-t border-gray-300 pt-2">
-                    <span>Grand Total</span>
-                    <span className="text-blue-700">{formatCurrency(calculation.totalAmount)}</span>
-                  </div>
-                </div>
-              </div>
             </div>
           ) : (
             // Non-GST line items
@@ -720,50 +686,14 @@ export function CreateInvoice() {
                 <Plus size={15} /> Add Line Item
               </Button>
 
-              {/* Non-GST Totals Summary */}
-              <div className="mt-6 border-t border-gray-200 pt-4 flex justify-end">
-                <div className="w-64 space-y-2 text-sm">
-                  <div className="flex justify-between text-gray-600">
-                    <span>Subtotal</span>
-                    <span className="font-medium">{formatCurrency(calculation.subtotal)}</span>
-                  </div>
-                  {calculation.discountAmount > 0 && <div className="flex justify-between text-red-600"><span>Discount</span><span>-{formatCurrency(calculation.discountAmount)}</span></div>}
-                  <div className="flex justify-between font-bold text-base border-t border-gray-300 pt-2">
-                    <span>Grand Total</span>
-                    <span className="text-blue-700">{formatCurrency(calculation.totalAmount)}</span>
-                  </div>
-                </div>
-              </div>
             </div>
           )}
         </Card>
-
-        {/* Discount and settlement */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card>
-            <h2 className="text-sm font-semibold text-gray-700 mb-3">Discount</h2>
-            <div className="flex">
-              <Input type="number" min="0" max={discountType === 'percent' ? 100 : undefined} step="0.01" value={discountValue} onChange={e => setDiscountValue(e.target.value)} placeholder="0" className="rounded-r-none" />
-              <select value={discountType} onChange={e => setDiscountType(e.target.value as InvoiceDiscountType)} aria-label="Discount type" className="w-28 border border-l-0 border-gray-300 rounded-r-lg px-3 text-sm font-semibold bg-gray-50">
-                <option value="percent">%</option><option value="flat">₹</option>
-              </select>
-            </div>
-            {discountError ? <p className="text-xs text-red-600 mt-2">{discountError}</p> : <p className="text-xs text-gray-400 mt-2">Applied before GST.</p>}
-          </Card>
-          <Card>
-            <h2 className="text-sm font-semibold text-gray-700 mb-3">Settlement</h2>
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-gray-500">Invoice Total</span><span className="font-semibold">{formatCurrency(calculation.totalAmount)}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Advance Received</span><span className="font-semibold text-green-700">{formatCurrency(settlement.advanceReceived)}</span></div>
-              <div className="flex justify-between border-t border-gray-200 pt-2"><span className="font-medium">Balance Due</span><span className="font-bold">{formatCurrency(settlement.balanceDue)}</span></div>
-            </div>
-            <p className="text-xs text-gray-400 mt-3">Calculated from linked, non-void payment receipts.</p>
-          </Card>
-        </div>
-
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)] items-start">
+          <div className="min-w-0 space-y-6">
         {/* Notes */}
-        <Card>
-          <h2 className="text-sm font-semibold text-gray-700 mb-3">Notes</h2>
+        <Card padding={false} className="min-w-0 p-5 sm:p-6">
+          <h2 className="text-base font-semibold text-gray-900 mb-4">Notes</h2>
           <textarea
             value={notes}
             onChange={e => setNotes(e.target.value)}
@@ -772,12 +702,63 @@ export function CreateInvoice() {
             className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </Card>
+          <Card padding={false} className="p-5 sm:p-6">
+            <h2 className="text-base font-semibold text-gray-900 mb-4">Settlement</h2>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-gray-500">Invoice Total</span><span className="font-semibold">{formatCurrency(calculation.totalAmount)}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Advance Received</span><span className="font-semibold text-green-700">{formatCurrency(settlement.advanceReceived)}</span></div>
+              <div className="flex justify-between border-t border-gray-200 pt-2"><span className="font-medium">Balance Due</span><span className="font-bold">{formatCurrency(settlement.balanceDue)}</span></div>
+            </div>
+            <p className="text-xs text-gray-400 mt-3">Calculated from linked, non-void payment receipts.</p>
+          </Card>
+          </div>
+              <Card padding={false} className="min-w-0 border border-slate-200 bg-slate-50/70 p-5 sm:p-6">
+                <h2 className="mb-5 text-base font-semibold text-gray-900">Invoice Summary</h2>
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between text-gray-600"><span>Subtotal</span><span className="font-medium">{formatCurrency(calculation.subtotal)}</span></div>
+          <div className="my-4 border-y border-gray-200 py-4">
+            <label htmlFor="invoice-discount" className="mb-2 block text-sm font-medium text-gray-700">Discount</label>
+            <div className="flex max-w-full [&>div]:min-w-0 [&>div]:flex-1">
+              <Input id="invoice-discount" type="number" min="0" max={discountType === 'percent' ? 100 : undefined} step="0.01" value={discountValue} onChange={e => setDiscountValue(e.target.value)} placeholder="0" className="rounded-r-none" />
+              <select value={discountType} onChange={e => setDiscountType(e.target.value as InvoiceDiscountType)} aria-label="Discount type" className="w-28 border border-l-0 border-gray-300 rounded-r-lg px-3 text-sm font-semibold bg-gray-50">
+                <option value="percent">%</option><option value="flat">₹</option>
+              </select>
+            </div>
+            {discountError ? <p className="text-xs text-red-600 mt-2">{discountError}</p> : <p className="text-xs text-gray-400 mt-2">Applied before GST.</p>}
+          </div>
 
+                  {calculation.discountAmount > 0 && <div className="flex justify-between text-red-600"><span>Discount</span><span>-{formatCurrency(calculation.discountAmount)}</span></div>}
+                  {invoiceType === 'gst' && <><div className="flex justify-between text-gray-600"><span>Taxable Value</span><span className="font-medium">{formatCurrency(calculation.taxableValue)}</span></div>
+                  {!igst ? (
+                    <>
+                      <div className="flex justify-between text-gray-600">
+                        <span>CGST</span>
+                        <span>{formatCurrency(calculation.cgstAmount)}</span>
+                      </div>
+                      <div className="flex justify-between text-gray-600">
+                        <span>SGST</span>
+                        <span>{formatCurrency(calculation.sgstAmount)}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between text-gray-600">
+                      <span>IGST</span>
+                      <span>{formatCurrency(calculation.igstAmount)}</span>
+                    </div>
+                  )}
+                  </>}
+                  <div className="flex justify-between font-bold text-lg border-t border-gray-200 pt-4 mt-4">
+                    <span>Grand Total</span>
+                    <span className="text-blue-700">{formatCurrency(calculation.totalAmount)}</span>
+                  </div>
+                </div>
+              </Card>
+        </div>
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">{error}</div>
         )}
 
-        <div className="flex gap-3 pb-8">
+        <div className="flex flex-wrap justify-end gap-3">
           <Button type="submit" size="lg" loading={saving}>
             {isEditing ? 'Update Invoice' : 'Create Invoice'}
           </Button>

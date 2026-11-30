@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { isCompanyCode } from '../domain/company';
@@ -34,11 +34,13 @@ function earliestTrendDate(year: number, month: number): string {
 export function useDashboard(year: number, month: number) {
   const { workspace } = useWorkspace();
   const entity = isCompanyCode(workspace.id) ? workspace.id : 'infinity';
+  const request = useRef(0);
   const [dashboard, setDashboard] = useState<DashboardFinancialData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchDashboardData = useCallback(async () => {
+    const current = ++request.current;
     setLoading(true);
     setError(null);
 
@@ -52,11 +54,11 @@ export function useDashboard(year: number, month: number) {
     const [invoiceResult, receiptResult, expenseResult, cashResult] = await Promise.all([
       supabase
         .from('invoices')
-        .select('*, client:clients(name)')
+        .select('id, invoice_date, due_date, invoice_number, taxable_value, cgst_amount, sgst_amount, igst_amount, total_amount, payment_status, invoice_type, company, sub_brand, client:clients(name)')
         .lte('invoice_date', asOf),
       supabase
         .from('payment_receipts')
-        .select('*, client:clients(name)')
+        .select('id, date, amount_received, invoice_id, is_void, company, sub_brand, client_name_override, receipt_number, towards, client:clients(name)')
         .lte('date', asOf)
         .or('is_void.eq.false,is_void.is.null'),
       supabase
@@ -70,6 +72,7 @@ export function useDashboard(year: number, month: number) {
         .lte('date', asOf),
     ]);
 
+    if (current !== request.current) return;
     const invoiceRows = scopeDashboardRows((invoiceResult.data ?? []) as DashboardInvoiceRow[], entity);
     const receiptRows = scopeDashboardRows((receiptResult.data ?? []) as DashboardReceiptRow[], entity);
     const expenseRows = scopeDashboardRows((expenseResult.data ?? []) as DashboardExpenseRow[], entity);
@@ -101,7 +104,10 @@ export function useDashboard(year: number, month: number) {
   }, [entity, month, year]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronize remote data with the current filters.
     void fetchDashboardData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Invalidate all outstanding requests, not a DOM ref.
+    return () => { request.current++; };
   }, [fetchDashboardData]);
 
   return { dashboard, loading, error, refetch: fetchDashboardData };

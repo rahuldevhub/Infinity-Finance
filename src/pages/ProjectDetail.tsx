@@ -1,3 +1,4 @@
+import { PageSkeleton } from '../components/ui/PageSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CircleDollarSign, Eye, FilePlus2, FolderKanban, Trash2, X } from 'lucide-react';
@@ -206,7 +207,7 @@ export function ProjectDetail() {
     }
   }
 
-  if (loading || paymentsLoading) return <div><TopBar title="Project Folder" /><div className="p-8 text-sm text-gray-400">Loading project folder...</div></div>;
+  if (loading || paymentsLoading) return <div><TopBar title="Project Folder" /><PageSkeleton /></div>;
   if (error || !project) return <div><TopBar title="Project Folder" /><div className="p-8 text-sm text-red-600">{error || 'Project not found.'}</div></div>;
 
   return (

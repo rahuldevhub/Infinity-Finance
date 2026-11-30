@@ -346,7 +346,7 @@ export function ClientWorkspaceDrawer({
             </div>
 
             <div className="mt-3 space-y-2">
-              {loading ? Array.from({ length: 3 }).map((_, index) => <div key={index} className="h-20 animate-pulse rounded-xl bg-slate-100" />) : filteredDocuments.length ? filteredDocuments.map((item) => {
+              {loading ? Array.from({ length: 3 }).map((_, index) => <div key={index} className="h-20 skeleton rounded-xl bg-slate-100" />) : filteredDocuments.length ? filteredDocuments.map((item) => {
                 const meta = documentMeta(item.type);
                 return <article key={`${item.type}-${item.id}`} className="rounded-xl border border-slate-200 p-3.5">
                   <div className="flex items-start gap-3">
