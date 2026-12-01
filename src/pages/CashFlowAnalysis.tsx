@@ -1,3 +1,4 @@
+import { ChartContainer } from '../components/ui/ChartContainer';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -8,7 +9,6 @@ import {
   ComposedChart,
   Legend,
   Line,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
@@ -411,12 +411,12 @@ export function CashFlowAnalysis() {
                   </div>
                 </div>
                 <div className="h-28" aria-label="Net cash flow trend chart">
-                  <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1} initialDimension={{ width: 240, height: 112 }}>
+                  <ChartContainer>
                     <ComposedChart data={analysis.timeline} margin={{ top: 8, right: 2, bottom: 0, left: 2 }}>
                       <Area type="monotone" dataKey="net" stroke="#6ee7b7" strokeWidth={2.5} fill="#34d399" fillOpacity={0.12} dot={false} />
                       <Tooltip formatter={(value) => formatCurrency(Number(value))} labelStyle={{ color: INK }} contentStyle={{ borderRadius: 12, border: 0, fontSize: 12 }} />
                     </ComposedChart>
-                  </ResponsiveContainer>
+                  </ChartContainer>
                 </div>
               </div>
             </div>
@@ -455,7 +455,7 @@ export function CashFlowAnalysis() {
             <div className="min-w-0 rounded-[24px] bg-white border border-gray-100 p-5 sm:p-7 min-h-[420px]">
               <SectionHeading title="Cash Flow Over Time" subtitle="Track how money moved through the business." />
               <div className="h-[330px]" aria-label="Inflow, outflow and net cash flow over time">
-                <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1} initialDimension={{ width: 720, height: 330 }}>
+                <ChartContainer>
                   <ComposedChart data={analysis.timeline} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="netFlowFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={GREEN} stopOpacity={0.18} /><stop offset="1" stopColor={GREEN} stopOpacity={0} /></linearGradient>
@@ -470,7 +470,7 @@ export function CashFlowAnalysis() {
                     <Area type="monotone" dataKey="net" name="Net Cash Flow" stroke={INK} strokeWidth={2.4} fill="url(#netFlowFill)" dot={{ r: 3, fill: '#fff', stroke: INK, strokeWidth: 2 }} />
                     {comparisonMode !== 'none' && <Line type="monotone" dataKey="comparisonNet" name="Previous net" stroke="#a8b1be" strokeDasharray="5 5" dot={false} strokeWidth={1.5} />}
                   </ComposedChart>
-                </ResponsiveContainer>
+                </ChartContainer>
               </div>
             </div>
 
@@ -521,7 +521,7 @@ export function CashFlowAnalysis() {
                 action={<div className="rounded-xl bg-slate-100 p-1 flex"><button onClick={() => setPatternMode('category')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${patternMode === 'category' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>By Category</button><button onClick={() => setPatternMode('month')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${patternMode === 'month' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>By Month</button></div>}
               />
               <div className="h-[310px]" aria-label="Expense category spending pattern">
-                <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1} initialDimension={{ width: 640, height: 310 }}>
+                <ChartContainer>
                   <BarChart data={spendingPattern} margin={{ top: 8, right: 5, left: 0, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="#edf1f4" strokeDasharray="3 5" />
                     <XAxis dataKey="label" tick={{ fill: '#94a3b8', fontSize: 11 }} tickLine={false} axisLine={false} />
@@ -529,7 +529,7 @@ export function CashFlowAnalysis() {
                     <Tooltip formatter={(value, name) => [formatCurrency(Number(value)), String(name)]} contentStyle={{ border: 0, borderRadius: 14, boxShadow: '0 12px 30px rgba(15,23,42,.1)', fontSize: 12 }} />
                     {topCategories.map((category, index) => <Bar key={category.name} dataKey={category.name} stackId={patternMode === 'month' ? 'expenses' : undefined} fill={CHART_COLORS[index]} radius={patternMode === 'month' && index === topCategories.length - 1 ? [5, 5, 0, 0] : undefined} />)}
                   </BarChart>
-                </ResponsiveContainer>
+                </ChartContainer>
               </div>
             </div>
 

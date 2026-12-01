@@ -1,3 +1,4 @@
+import { ChartContainer } from '../components/ui/ChartContainer';
 import { useState, useRef, useEffect } from 'react';
 import { cashEntriesWithRazorpayFee } from '../domain/razorpayFee';
 import {
@@ -6,7 +7,6 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import {
-  ResponsiveContainer,
   AreaChart,
   Area,
   XAxis,
@@ -545,7 +545,7 @@ export function CashFlow() {
               <p className="text-xs text-gray-400 mb-2">Running balance this month</p>
               {series.length > 0 ? (
                 <div style={{ height: 230 }}>
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ChartContainer>
                     <AreaChart data={series} margin={{ top: 18, right: 6, left: 0, bottom: 0 }}>
                       <defs>
                         <linearGradient id="balanceGradientMobile" x1="0" y1="0" x2="0" y2="1">
@@ -586,7 +586,7 @@ export function CashFlow() {
                         }}
                       />
                     </AreaChart>
-                  </ResponsiveContainer>
+                  </ChartContainer>
                 </div>
               ) : (
                 <div style={{ height: 230 }} className="flex items-center justify-center">
@@ -821,7 +821,7 @@ export function CashFlow() {
 
               {series.length > 0 ? (
                 <div className="flex-1 min-h-[260px]">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ChartContainer>
                     <AreaChart data={series} margin={{ top: 12, right: 28, left: 0, bottom: 0 }}>
                       <defs>
                         <linearGradient id="balanceGradient" x1="0" y1="0" x2="0" y2="1">
@@ -862,7 +862,7 @@ export function CashFlow() {
                         }}
                       />
                     </AreaChart>
-                  </ResponsiveContainer>
+                  </ChartContainer>
                 </div>
               ) : (
                 <div className="flex-1 min-h-[260px] flex items-center justify-center">

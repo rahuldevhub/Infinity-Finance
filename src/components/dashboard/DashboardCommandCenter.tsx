@@ -1,10 +1,11 @@
+import { ChartContainer } from '../ui/ChartContainer';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle, ArrowRight, Check, ChevronLeft, ChevronRight,
   CircleDollarSign, FileText, Pencil, Plus, ReceiptText, RefreshCw, WalletCards,
 } from 'lucide-react';
 import {
-  Bar, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, CartesianGrid, Cell, ComposedChart, Line, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import type {
   DashboardActivityItem, DashboardAttentionItem, DashboardFinancialData, DashboardMetric,
@@ -293,7 +294,7 @@ export function PerformanceSection({ data, goal, goalPercent, onEditGoal }: { da
               <>
                 <p className="sr-only">{chartSummary}</p>
                 <div role="img" aria-label={`Revenue, operating expenses and operating result for the last six months. ${chartSummary}`}>
-                  <ResponsiveContainer width="100%" height={250}>
+                  <ChartContainer height={250}>
                     <ComposedChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                       <defs><linearGradient id="revenueBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#64748b" /><stop offset="100%" stopColor="#334155" /></linearGradient><linearGradient id="expenseBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#fca5a5" /><stop offset="100%" stopColor="#f87171" /></linearGradient></defs>
                       <CartesianGrid stroke="#eef2f7" strokeDasharray="3 5" vertical={false} />
@@ -304,7 +305,7 @@ export function PerformanceSection({ data, goal, goalPercent, onEditGoal }: { da
                       <Bar dataKey="operatingExpenses" name="Expenses" fill="url(#expenseBar)" maxBarSize={34} radius={[5, 5, 2, 2]} animationDuration={500}>{trend.map((point) => <Cell key={`expense-${point.month}`} fill="url(#expenseBar)" fillOpacity={point.month === trend.at(-1)?.month ? 1 : .8} />)}</Bar>
                       <Line type="monotone" dataKey="operatingResult" name="Operating result" stroke={GREEN} strokeWidth={2.75} dot={{ r: 3, fill: '#ffffff', stroke: GREEN, strokeWidth: 2 }} activeDot={{ r: 5, fill: '#10b981', stroke: '#ffffff', strokeWidth: 2 }} animationDuration={600} />
                     </ComposedChart>
-                  </ResponsiveContainer>
+                  </ChartContainer>
                 </div>
               </>
             )}
