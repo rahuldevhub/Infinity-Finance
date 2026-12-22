@@ -31,7 +31,7 @@ const MODE_LABELS: Record<PaymentMode, string> = {
 
 const SUB_BRANDS = ['Ritera Publishing', 'Ratixinfo Tech'];
 
-const PAYMENT_STAGES = ['Advance Payment', 'First Payment', 'Second Payment', 'Third Payment', 'Fourth Payment', 'Final Payment'];
+const PAYMENT_STAGES = ['Advance Payment', 'First Payment', 'Second Payment', 'Third Payment', 'Fourth Payment', 'Final Payment', 'Others'];
 
 const DEFAULT_NOTES = 'Thank you for your payment. We look forward to serving you.';
 
