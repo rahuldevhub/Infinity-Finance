@@ -7,6 +7,7 @@ interface TopBarProps {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  hideHelpAndNotifications?: boolean;
 }
 
 // Quick-jump destinations for the global search box.
@@ -18,6 +19,7 @@ const SEARCH_TARGETS: { label: string; to: string; kind: 'Page' | 'Create' }[] =
   { label: 'Invoices', to: '/invoices', kind: 'Page' },
   { label: 'Payment Receipts', to: '/receipts', kind: 'Page' },
   { label: 'Expenses', to: '/expenses', kind: 'Page' },
+  { label: 'Receivables', to: '/receivables', kind: 'Page' },
   { label: 'Cash Flow', to: '/cash-flow', kind: 'Page' },
   { label: 'Cash Flow Analysis', to: '/cash-flow-analysis', kind: 'Page' },
   { label: 'GST Summary', to: '/gst-summary', kind: 'Page' },
@@ -150,7 +152,7 @@ function ProfileMenu() {
   );
 }
 
-export function TopBar({ title, subtitle, actions }: TopBarProps) {
+export function TopBar({ title, subtitle, actions, hideHelpAndNotifications }: TopBarProps) {
   return (
     <header className="sticky top-0 z-30 flex min-w-0 flex-wrap items-center gap-3 border-b border-gray-200 bg-white px-5 py-4 md:px-8 2xl:flex-nowrap">
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -169,21 +171,25 @@ export function TopBar({ title, subtitle, actions }: TopBarProps) {
 
       <div className="flex w-full min-w-0 items-center justify-end gap-1 2xl:w-auto 2xl:shrink-0">
         {actions && <div className="mr-1 min-w-0 flex-1 2xl:flex-none">{actions}</div>}
-        <button
-          className="hidden sm:flex w-9 h-9 items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-          title="Help"
-          type="button"
-        >
-          <HelpCircle size={18} />
-        </button>
-        <button
-          className="relative hidden sm:flex w-9 h-9 items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-          title="Notifications"
-          type="button"
-        >
-          <Bell size={18} />
-          <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-red-500" />
-        </button>
+        {!hideHelpAndNotifications && (
+          <>
+            <button
+              className="hidden sm:flex w-9 h-9 items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              title="Help"
+              type="button"
+            >
+              <HelpCircle size={18} />
+            </button>
+            <button
+              className="relative hidden sm:flex w-9 h-9 items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              title="Notifications"
+              type="button"
+            >
+              <Bell size={18} />
+              <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-red-500" />
+            </button>
+          </>
+        )}
         <div className="hidden sm:block w-px h-6 bg-gray-200 mx-1.5" />
         <ProfileMenu />
       </div>

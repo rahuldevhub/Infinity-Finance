@@ -14,6 +14,7 @@ const GSTSummary = lazy(() => import('./pages/GSTSummary').then(module => ({ def
 const GSTFiling = lazy(() => import('./pages/GSTFiling').then(module => ({ default: module.GSTFiling })));
 const Clients = lazy(() => import('./pages/Clients').then(module => ({ default: module.Clients })));
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
+const Receivables = lazy(() => import('./pages/Receivables'));
 const CashFlow = lazy(() => import('./pages/CashFlow').then(module => ({ default: module.CashFlow })));
 const CashFlowAnalysis = lazy(() => import('./pages/CashFlowAnalysis').then(module => ({ default: module.CashFlowAnalysis })));
 const Quotations = lazy(() => import('./pages/Quotations').then(module => ({ default: module.Quotations })));
@@ -62,6 +63,7 @@ function AppRoutes() {
         <Route path="/clients/:clientId" element={<ClientDetail />} />
         <Route path="/projects/:projectId" element={<ProjectDetail />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/receivables" element={<Receivables />} />
         <Route path="/cash-flow" element={<CashFlow />} />
         <Route path="/cash-flow-analysis" element={<CashFlowAnalysis />} />
         <Route path="/quotations" element={<Quotations />} />

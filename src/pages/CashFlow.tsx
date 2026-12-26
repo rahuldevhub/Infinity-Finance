@@ -1,21 +1,27 @@
+import './CashFlow.css';
+import { Link } from 'react-router-dom';
 import { ChartContainer } from '../components/ui/ChartContainer';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { cashEntriesWithRazorpayFee } from '../domain/razorpayFee';
 import {
-  ChevronLeft, ChevronRight, Plus, Trash2, Pencil, Download, X, Search,
-  Scale, PiggyBank, Wallet, ArrowUpRight, ArrowDownRight, ArrowDown, ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Trash2,
+  Pencil,
+  Download,
+  X,
+  Search,
+  Wallet,
+  ArrowUpRight,
+  ArrowDownRight,
+  ArrowDown,
+  ArrowUp,
   SlidersHorizontal,
 } from 'lucide-react';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { format } from 'date-fns';
-import { animate } from 'framer-motion';
+
 import { useCashFlow } from '../hooks/useCashFlow';
 import type { CashTransaction } from '../hooks/useCashFlow';
 import { useAuth } from '../hooks/useAuth';
@@ -24,7 +30,7 @@ import { isCompanyCode } from '../domain/company';
 import { TopBar } from '../components/layout/TopBar';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Card, CardTitle } from '../components/ui/Card';
+
 import { Modal } from '../components/ui/Modal';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { formatCurrency, formatDate, getMonthRange, getMonthLabel, toLocalDateString } from '../utils/formatters';
@@ -35,15 +41,10 @@ const GREEN = '#16a34a';
 const GREEN_SOFT = '#ecfdf3';
 const RED = '#dc2626';
 const RED_SOFT = '#fef2f2';
-const INK = '#172033';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const IN_CATEGORIES = [
-  'Client Payment',
-  'Personal Transfer In',
-  'Other Income',
-];
+const IN_CATEGORIES = ['Client Payment', 'Personal Transfer In', 'Other Income'];
 
 const OUT_CATEGORIES = [
   'Vendor Payment',
@@ -61,7 +62,9 @@ const OUT_CATEGORIES = [
   'Other Expense',
 ];
 
-const ALL_CATEGORIES = Array.from(new Set([...IN_CATEGORIES, ...OUT_CATEGORIES, 'Advance Received', 'Loan Received'])).sort();
+const ALL_CATEGORIES = Array.from(
+  new Set([...IN_CATEGORIES, ...OUT_CATEGORIES, 'Advance Received', 'Loan Received']),
+).sort();
 
 const SUB_BRANDS = ['Ritera Publishing', 'Ratixinfo Tech', 'Personal'];
 
@@ -82,25 +85,6 @@ function parseLocalDate(dateStr: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
-// ─── Count-up number (respects prefers-reduced-motion) ────────────────────────
-
-function CountUp({ value, negative = false }: { value: number; negative?: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const render = (v: number) => {
-      node.textContent = `${negative && v < 0 ? '−' : ''}${formatCurrency(Math.abs(v))}`;
-    };
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) { render(value); return; }
-    render(0);
-    const controls = animate(0, value, { duration: 0.6, ease: 'easeOut', onUpdate: render });
-    return () => controls.stop();
-  }, [value, negative]);
-  return <span ref={ref} />;
-}
-
 // ─── Chart data point — Date / Money In / Money Out / Running Balance ─────────
 
 interface DayPoint {
@@ -111,41 +95,6 @@ interface DayPoint {
   Out: number;
   Balance: number;
 }
-
-// ─── Summary strip item ────────────────────────────────────────────────────────
-
-function SummaryItem({
-  Icon, label, value, negative, valueColor,
-}: {
-  Icon: React.ElementType;
-  label: string;
-  value: number;
-  negative?: boolean;
-  valueColor?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5 px-5 py-4 shrink-0 min-w-[168px] sm:min-w-0 sm:flex-1 snap-start">
-      <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-        <Icon size={12} className="opacity-60" /> {label}
-      </span>
-      <span className="text-xl font-extrabold" style={{ color: valueColor ?? INK, fontFamily: '"Nunito", ui-rounded, sans-serif', letterSpacing: '-0.02em' }}>
-        <CountUp value={value} negative={negative} />
-      </span>
-    </div>
-  );
-}
-
-// ─── Summary row (Cash Flow Summary rail panel) ────────────────────────────────
-
-function SummaryRow({ label, value, color }: { label: string; value: string; color?: string }) {
-  return (
-    <div className="flex items-center justify-between py-2.5">
-      <span className="text-xs text-gray-500">{label}</span>
-      <span className="text-sm font-bold" style={{ color: color ?? INK }}>{value}</span>
-    </div>
-  );
-}
-
 // ─── Empty form state factory ─────────────────────────────────────────────────
 
 function defaultForm() {
@@ -174,7 +123,16 @@ export function CashFlow() {
   const [month, setMonth] = useState(today.getMonth());
 
   const { start, end } = getMonthRange(year, month);
-  const { transactions, loading, error: loadError, openingBalance, createTransactions, updateTransactionWithFee, getTransactionFee, deleteTransaction } = useCashFlow({ start, end, company });
+  const {
+    transactions,
+    loading,
+    error: loadError,
+    openingBalance,
+    createTransactions,
+    updateTransactionWithFee,
+    getTransactionFee,
+    deleteTransaction,
+  } = useCashFlow({ start, end, company });
 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(defaultForm());
@@ -196,11 +154,31 @@ export function CashFlow() {
   // ── Mobile-only UI state (bottom sheets) ──────────────────────────────────
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [actionTxn, setActionTxn] = useState<CashTransaction | null>(null);
-  const mobileFilterCount = [filterCategory !== '', filterMode !== '', sortBy !== 'date-desc'].filter(Boolean).length;
+  const mobileFilterCount = [filterCategory !== '', filterMode !== '', sortBy !== 'date-desc'].filter(
+    Boolean,
+  ).length;
 
-  const hasActiveFilters = filterType !== 'all' || filterCategory !== '' || filterMode !== '' || searchQuery !== '' || sortBy !== 'date-desc';
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const ledger = useRef<HTMLElement>(null);
+  function focusLedger(type: 'all' | 'in' | 'out', day: number | null = null) {
+    resetFilters();
+    setSelectedDay(day);
+    setFilterType(type);
+    requestAnimationFrame(() => {
+      ledger.current?.focus({ preventScroll: true });
+      ledger.current?.scrollIntoView({ block: 'start' });
+    });
+  }
+  const hasActiveFilters =
+    selectedDay !== null ||
+    filterType !== 'all' ||
+    filterCategory !== '' ||
+    filterMode !== '' ||
+    searchQuery !== '' ||
+    sortBy !== 'date-desc';
 
   function resetFilters() {
+    setSelectedDay(null);
     setFilterType('all');
     setFilterCategory('');
     setFilterMode('');
@@ -212,16 +190,20 @@ export function CashFlow() {
 
   function prevMonth() {
     resetFilters();
-    if (month === 0) { setMonth(11); setYear((y) => y - 1); }
-    else setMonth((m) => m - 1);
+    if (month === 0) {
+      setMonth(11);
+      setYear((y) => y - 1);
+    } else setMonth((m) => m - 1);
   }
 
   function nextMonth() {
     const now = new Date();
     if (year > now.getFullYear() || (year === now.getFullYear() && month >= now.getMonth())) return;
     resetFilters();
-    if (month === 11) { setMonth(0); setYear((y) => y + 1); }
-    else setMonth((m) => m + 1);
+    if (month === 11) {
+      setMonth(0);
+      setYear((y) => y + 1);
+    } else setMonth((m) => m + 1);
   }
 
   function jumpToThisMonth() {
@@ -230,17 +212,16 @@ export function CashFlow() {
     setMonth(today.getMonth());
   }
 
-  const isCurrentMonth =
-    year === today.getFullYear() && month === today.getMonth();
+  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
 
   // ── Summary calculations (always from full month data) ────────────────────
 
-  const totalIn = transactions.filter((t) => t.type === 'in').reduce((s, t) => s + t.amount, 0);
-  const totalOut = transactions.filter((t) => t.type === 'out').reduce((s, t) => s + t.amount, 0);
-  const netProfit = totalIn - totalOut;
-  const closingBalance = openingBalance + netProfit;
+  const totalIn = transactions.filter((t) => t.type === 'in').reduce((s, t) => s + Number(t.amount), 0);
+  const totalOut = transactions.filter((t) => t.type === 'out').reduce((s, t) => s + Number(t.amount), 0);
+  const netFlow = Math.round((totalIn - totalOut) * 100) / 100;
+  const closingBalance = openingBalance + netFlow;
 
-  // ── Daily series: Inflow / Outflow bars + running Balance line ────────────
+  // ── Daily series: Daily totals and running balance ────────────
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const lastDay = isCurrentMonth ? Math.min(daysInMonth, today.getDate()) : daysInMonth;
@@ -249,7 +230,7 @@ export function CashFlow() {
   transactions.forEach((t) => {
     const d = parseLocalDate(t.date).getDate();
     if (!perDay[d]) perDay[d] = { in: 0, out: 0 };
-    perDay[d][t.type] += t.amount;
+    perDay[d][t.type] += Number(t.amount);
   });
 
   const series = Array.from({ length: lastDay }, (_, i) => i).reduce<DayPoint[]>((points, i) => {
@@ -268,52 +249,84 @@ export function CashFlow() {
     });
     return points;
   }, []);
+  const lowest = series.reduce((a, b) => (a.Balance <= b.Balance ? a : b));
+  const highest = series.reduce((a, b) => (a.Balance >= b.Balance ? a : b));
+  // The query returns newest first. Preserve the ledger balance when filtering or sorting.
+  const balances = new Map<string, number>();
+  let running = openingBalance;
+  for (const t of [...transactions].reverse()) {
+    running += t.type === 'in' ? Number(t.amount) : -Number(t.amount);
+    balances.set(t.id, running);
+  }
   const lastPointIndex = series.length - 1;
 
   // ── Top transactions ────────────────────────────────────────────────────
 
-  const topInflow = transactions.filter((t) => t.type === 'in').reduce<CashTransaction | null>((max, t) => (!max || t.amount > max.amount ? t : max), null);
-  const topOutflow = transactions.filter((t) => t.type === 'out').reduce<CashTransaction | null>((max, t) => (!max || t.amount > max.amount ? t : max), null);
+  const topInflow = transactions
+    .filter((t) => t.type === 'in')
+    .reduce<CashTransaction | null>((max, t) => (!max || t.amount > max.amount ? t : max), null);
+  const topOutflow = transactions
+    .filter((t) => t.type === 'out')
+    .reduce<CashTransaction | null>((max, t) => (!max || t.amount > max.amount ? t : max), null);
 
   // ── Filtered + sorted transactions ────────────────────────────────────────
 
-  let filteredTransactions = [...transactions];
+  let filteredTransactions = selectedDay
+    ? transactions.filter((t) => parseLocalDate(t.date).getDate() === selectedDay)
+    : [...transactions];
   if (filterType !== 'all') filteredTransactions = filteredTransactions.filter((t) => t.type === filterType);
   if (filterCategory) filteredTransactions = filteredTransactions.filter((t) => t.category === filterCategory);
   if (filterMode) filteredTransactions = filteredTransactions.filter((t) => t.payment_mode === filterMode);
   if (searchQuery.trim()) {
     const q = searchQuery.trim().toLowerCase();
-    filteredTransactions = filteredTransactions.filter((t) =>
-      t.description.toLowerCase().includes(q) ||
-      t.category.toLowerCase().includes(q) ||
-      (t.reference ?? '').toLowerCase().includes(q)
+    filteredTransactions = filteredTransactions.filter(
+      (t) =>
+        t.description.toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q) ||
+        (t.reference ?? '').toLowerCase().includes(q),
     );
   }
 
   filteredTransactions.sort((a, b) => {
     switch (sortBy) {
-      case 'date-asc':    return a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at);
-      case 'date-desc':   return b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at);
-      case 'amount-asc':  return a.amount - b.amount;
-      case 'amount-desc': return b.amount - a.amount;
+      case 'date-asc':
+        return a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at);
+      case 'date-desc':
+        return b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at);
+      case 'amount-asc':
+        return a.amount - b.amount;
+      case 'amount-desc':
+        return b.amount - a.amount;
     }
   });
 
   // ── CSV Export (filtered data) ────────────────────────────────────────────
 
   function exportCSV() {
-    const headers = ['Date', 'Type', 'Category', 'Description', 'Payment Mode', 'Amount', 'Reference', 'Sub Brand'];
+    const headers = [
+      'Date',
+      'Type',
+      'Category',
+      'Description',
+      'Payment Mode',
+      'Amount',
+      'Reference',
+      'Sub Brand',
+    ];
     const rows = filteredTransactions.map((t) => [
       t.date,
       t.type,
       t.category,
-      `"${t.description.replace(/"/g, '""')}"`,
+      t.description,
       t.payment_mode,
       t.amount,
       t.reference ?? '',
       t.sub_brand ?? '',
     ]);
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csv = [
+      headers.join(','),
+      ...rows.map((r) => r.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(',')),
+    ].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -354,7 +367,7 @@ export function CashFlow() {
     try {
       const fee = await getTransactionFee(t);
       if (request !== feeRequest.current) return;
-      setForm(current => ({ ...current, razorpay_fee: fee ? String(fee.amount) : '' }));
+      setForm((current) => ({ ...current, razorpay_fee: fee ? String(fee.amount) : '' }));
     } catch (error) {
       if (request !== feeRequest.current) return;
       setFeeLoadFailed(true);
@@ -386,38 +399,53 @@ export function CashFlow() {
     e.preventDefault();
     if (submitting || loadingFee || feeLoadFailed) return;
     setFormError('');
-    if (!form.description.trim()) { setFormError('Description is required.'); return; }
+    if (!form.description.trim()) {
+      setFormError('Description is required.');
+      return;
+    }
     const amount = parseFloat(form.amount as string);
-    if (!Number.isFinite(amount) || amount <= 0) { setFormError('Enter a valid amount greater than 0.'); return; }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setFormError('Enter a valid amount greater than 0.');
+      return;
+    }
 
     setSubmitting(true);
     try {
       if (editingTransaction) {
-        await updateTransactionWithFee(editingTransaction, {
-          date: form.date,
-          type: form.type,
-          category: form.category,
-          description: form.description.trim(),
-          amount,
-          payment_mode: form.payment_mode,
-          reference: form.reference.trim() || null,
-          sub_brand: form.sub_brand || null,
-          company,
-          created_by: editingTransaction.created_by,
-        }, form.razorpay_fee);
+        await updateTransactionWithFee(
+          editingTransaction,
+          {
+            date: form.date,
+            type: form.type,
+            category: form.category,
+            description: form.description.trim(),
+            amount,
+            payment_mode: form.payment_mode,
+            reference: form.reference.trim() || null,
+            sub_brand: form.sub_brand || null,
+            company,
+            created_by: editingTransaction.created_by,
+          },
+          form.razorpay_fee,
+        );
       } else {
-        await createTransactions(cashEntriesWithRazorpayFee({
-          date: form.date,
-          type: form.type,
-          category: form.category,
-          description: form.description.trim(),
-          amount,
-          payment_mode: form.payment_mode,
-          reference: form.reference.trim() || null,
-          sub_brand: form.sub_brand || null,
-          company,
-          created_by: user?.id ?? '',
-        }, form.razorpay_fee));
+        await createTransactions(
+          cashEntriesWithRazorpayFee(
+            {
+              date: form.date,
+              type: form.type,
+              category: form.category,
+              description: form.description.trim(),
+              amount,
+              payment_mode: form.payment_mode,
+              reference: form.reference.trim() || null,
+              sub_brand: form.sub_brand || null,
+              company,
+              created_by: user?.id ?? '',
+            },
+            form.razorpay_fee,
+          ),
+        );
       }
       closeModal();
       setForm(defaultForm());
@@ -437,676 +465,408 @@ export function CashFlow() {
 
   return (
     <div>
-      <TopBar
-        title="Cash Flow"
-        subtitle="Track your money in, money out and running balance."
-        actions={
-          <button
-            onClick={openAddForm}
-            aria-label="Add Transaction"
-            className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-sm font-semibold text-white rounded-xl shadow-sm transition-opacity hover:opacity-90"
-            style={{ background: GREEN }}
-          >
-            <Plus size={16} /> <span className="hidden sm:inline">Add Transaction</span>
-          </button>
-        }
-      />
-
-      <div className="px-4 md:px-6 py-6 space-y-6">
-        {loadError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">Cash flow could not be refreshed. Check your connection and reload.<button type="button" className="font-semibold underline" onClick={() => window.location.reload()}>Reload</button></div>}
-
-        {/* ================================================================
-            MOBILE — purpose-built Cash Flow experience (< md)
-        ================================================================= */}
-        <div className="md:hidden space-y-4">
-
-          {/* Period controls */}
-          <div className="flex items-center gap-2 bg-white border border-gray-100 rounded-xl px-1.5 py-1 shadow-sm">
-            <button onClick={prevMonth} className="w-10 h-10 flex items-center justify-center rounded-lg text-gray-400 active:bg-gray-100 transition-colors">
-              <ChevronLeft size={18} />
-            </button>
-            <span className="flex-1 text-sm font-semibold text-gray-800 text-center select-none">
-              {getMonthLabel(year, month)}
-            </span>
-            <button
-              onClick={nextMonth}
-              disabled={isCurrentMonth}
-              className="w-10 h-10 flex items-center justify-center rounded-lg text-gray-400 active:bg-gray-100 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {isCurrentMonth ? (
-              <span className="flex-1 text-center text-xs font-semibold px-3 py-2.5 rounded-xl" style={{ background: GREEN_SOFT, color: GREEN }}>
-                This Month
-              </span>
-            ) : (
-              <button
-                onClick={jumpToThisMonth}
-                className="flex-1 text-xs font-semibold px-3 py-2.5 rounded-xl bg-gray-100 text-gray-600 active:bg-gray-200 transition-colors"
-              >
-                Jump to This Month
+      <div className="cash-ledger">
+        <TopBar
+          hideHelpAndNotifications
+          title="Cash Flow"
+          subtitle="Monthly ledger"
+          actions={
+            <div className="cl-actions">
+              <div className="cl-month">
+                <button aria-label="Previous month" onClick={prevMonth}>
+                  <ChevronLeft size={17} />
+                </button>
+                <b>{getMonthLabel(year, month)}</b>
+                <button aria-label="Next month" onClick={nextMonth} disabled={isCurrentMonth}>
+                  <ChevronRight size={17} />
+                </button>
+              </div>
+              {!isCurrentMonth && (
+                <button className="cl-today" onClick={jumpToThisMonth}>
+                  This month
+                </button>
+              )}
+              <button className="cl-add" onClick={openAddForm} aria-label="Add Transaction">
+                <Plus size={17} />
+                <span>Add Transaction</span>
               </button>
-            )}
-            <button
-              onClick={exportCSV}
-              disabled={filteredTransactions.length === 0}
-              className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2.5 rounded-xl border border-gray-200 text-gray-600 active:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-            >
-              <Download size={14} /> Export
-            </button>
-          </div>
-
-          {/* Closing balance — hero metric */}
-          {loading ? (
-            <div className="h-[132px] card-surface skeleton" />
-          ) : (
-            <div className="card-surface p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Closing Balance</p>
-              <p className="text-[32px] leading-tight font-extrabold mt-1" style={{ color: INK, fontFamily: '"Nunito", ui-rounded, sans-serif', letterSpacing: '-0.02em' }}>
-                <CountUp value={closingBalance} negative />
-              </p>
-              <p className="text-xs font-semibold mt-1.5" style={{ color: netProfit >= 0 ? GREEN : RED }}>
-                {netProfit >= 0 ? '+' : '−'}{formatCurrency(Math.abs(netProfit))} net this month
-              </p>
-              <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-50">
-                <span className="text-xs text-gray-400">Opening balance</span>
-                <span className="text-xs font-semibold text-gray-500">{formatCurrency(openingBalance)}</span>
-              </div>
             </div>
-          )}
-
-          {/* Money in / out */}
-          {!loading && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="card-surface p-3.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Money In</p>
-                <p className="text-xl font-extrabold mt-1" style={{ color: GREEN, fontFamily: '"Nunito", ui-rounded, sans-serif', letterSpacing: '-0.02em' }}>
-                  {formatCurrency(totalIn)}
-                </p>
-              </div>
-              <div className="card-surface p-3.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Money Out</p>
-                <p className="text-xl font-extrabold mt-1" style={{ color: RED, fontFamily: '"Nunito", ui-rounded, sans-serif', letterSpacing: '-0.02em' }}>
-                  {formatCurrency(totalOut)}
-                </p>
-              </div>
+          }
+        />
+        <div className="cl-content">
+          {loadError ? (
+            <div role="alert">
+              Cash flow could not be refreshed.{' '}
+              <button className="underline" onClick={() => window.location.reload()}>
+                Reload
+              </button>
             </div>
-          )}
-
-          {/* Cash Movement chart */}
-          {loading ? (
-            <div className="h-[280px] card-surface skeleton" />
+          ) : loading ? (
+            <div role="status" className="space-y-4 animate-pulse">
+              <span className="sr-only">Loading cash flow</span>
+              <div className="h-28 rounded-2xl bg-slate-100" />
+              <div className="h-72 rounded-2xl bg-slate-100" />
+            </div>
           ) : (
-            <div className="card-surface p-4">
-              <h3 className="text-sm font-semibold" style={{ color: INK }}>Cash Movement</h3>
-              <p className="text-xs text-gray-400 mb-2">Running balance this month</p>
-              {series.length > 0 ? (
-                <div style={{ height: 230 }}>
-                  <ChartContainer>
-                    <AreaChart data={series} margin={{ top: 18, right: 6, left: 0, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="balanceGradientMobile" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={GREEN} stopOpacity={0.24} />
-                          <stop offset="95%" stopColor={GREEN} stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
-                      <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} minTickGap={32} />
-                      <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} width={38} />
-                      <Tooltip
-                        contentStyle={{ background: '#fff', border: '1px solid #f3f4f6', borderRadius: 12, fontSize: 12, boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}
-                        formatter={(val) => ['₹' + Number(val).toLocaleString('en-IN'), 'Balance']}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="Balance"
-                        stroke={GREEN}
-                        strokeWidth={2.5}
-                        fill="url(#balanceGradientMobile)"
-                        label={(props: { x?: number | string; y?: number | string; index?: number }) => {
-                          if (props.index !== lastPointIndex || props.x === undefined || props.y === undefined) return <g />;
-                          const bal = series[lastPointIndex].Balance;
-                          const text = `${bal < 0 ? '−' : ''}${formatCurrency(Math.abs(bal))}`;
-                          return (
-                            <text
-                              x={Number(props.x)}
-                              y={Number(props.y) - 14}
-                              textAnchor="end"
-                              fontSize={11}
-                              fontWeight={700}
-                              fill={GREEN}
-                              style={{ paintOrder: 'stroke', stroke: '#fff', strokeWidth: 4 }}
-                            >
-                              {text}
-                            </text>
-                          );
-                        }}
-                      />
-                    </AreaChart>
-                  </ChartContainer>
+            <>
+              <section className="cl-summary" aria-label="Monthly totals">
+                <div>
+                  <span>
+                    <Wallet size={16} />
+                    Closing balance
+                  </span>
+                  <strong>{formatCurrency(closingBalance)}</strong>
+                  <small>Opening {formatCurrency(openingBalance)}</small>
                 </div>
-              ) : (
-                <div style={{ height: 230 }} className="flex items-center justify-center">
-                  <p className="text-sm text-gray-400">No transactions in {getMonthLabel(year, month)}</p>
+                {(
+                  [
+                    ['in', 'Money in', totalIn, ArrowDownRight],
+                    ['out', 'Money out', totalOut, ArrowUpRight],
+                  ] as const
+                ).map(([type, label, value, Icon]) => {
+                  const count = transactions.filter((t) => t.type === type).length;
+                  return (
+                    <button key={type} disabled={!count} onClick={() => focusLedger(type)}>
+                      <span>
+                        <Icon size={17} color={type === 'in' ? GREEN : RED} />
+                        {label}
+                        <ChevronRight className="ml-auto" size={14} />
+                      </span>
+                      <strong>{formatCurrency(value)}</strong>
+                      <small>
+                        {count} {count === 1 ? 'transaction' : 'transactions'}
+                      </small>
+                    </button>
+                  );
+                })}
+                <div>
+                  <span>Net cash flow</span>
+                  <strong>
+                    {netFlow > 0 ? '+' : ''}
+                    {formatCurrency(netFlow)}
+                  </strong>
+                  <small>
+                    {netFlow === 0 ? 'No net change' : netFlow > 0 ? 'Cash increased' : 'Cash decreased'}
+                  </small>
+                </div>
+              </section>
+              {transactions.length > 0 && (
+                <div className="cl-grid">
+                  <section className="cl-box">
+                    <div className="cl-heading">
+                      <h2>Cash Movement</h2>
+                      <span className="cl-caption">
+                        <i />
+                        Day-end balance
+                      </span>
+                    </div>
+                    <div className="cl-chart">
+                      <ChartContainer>
+                        <AreaChart
+                          data={series}
+                          onClick={(state) => {
+                            const point = series[Number(state.activeTooltipIndex)];
+                            if (point) focusLedger('all', point.day);
+                          }}
+                          margin={{ top: 24, right: 12, left: 0, bottom: 0 }}
+                        >
+                          <defs>
+                            <linearGradient id="balanceGradient" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor={GREEN} stopOpacity={0.24} />
+                              <stop offset="95%" stopColor={GREEN} stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
+                          <XAxis
+                            dataKey="label"
+                            tick={{ fontSize: 11, fill: '#64748b' }}
+                            tickLine={false}
+                            axisLine={false}
+                            minTickGap={24}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 11, fill: '#64748b' }}
+                            tickLine={false}
+                            axisLine={false}
+                            tickFormatter={(v) =>
+                              new Intl.NumberFormat('en-IN', {
+                                style: 'currency',
+                                currency: 'INR',
+                                notation: 'compact',
+                                maximumFractionDigits: 1,
+                              }).format(v)
+                            }
+                            width={54}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              background: '#fff',
+                              border: '1px solid #f3f4f6',
+                              borderRadius: 12,
+                              fontSize: 12,
+                              boxShadow: '0 4px 12px rgba(0,0,0,0.06)',
+                            }}
+                            content={({ active, payload }) => {
+                              const p = payload?.[0]?.payload as DayPoint | undefined;
+                              return active && p ? (
+                                <div className="cl-tip">
+                                  <b>{p.fullLabel}</b>
+                                  <span>In {formatCurrency(p.In)}</span>
+                                  <span>Out {formatCurrency(p.Out)}</span>
+                                  <b>Balance {formatCurrency(p.Balance)}</b>
+                                  <small>Select to see transactions</small>
+                                </div>
+                              ) : null;
+                            }}
+                          />
+                          <Area
+                            type="monotone"
+                            isAnimationActive={false}
+                            dot={series.length === 1}
+                            dataKey="Balance"
+                            stroke={GREEN}
+                            strokeWidth={2.5}
+                            fill="url(#balanceGradient)"
+                            label={(props: { x?: number | string; y?: number | string; index?: number }) => {
+                              if (props.index !== lastPointIndex || props.x === undefined || props.y === undefined)
+                                return <g />;
+                              const bal = series[lastPointIndex].Balance;
+                              const text = `${bal < 0 ? '−' : ''}${formatCurrency(Math.abs(bal))}`;
+                              return (
+                                <text
+                                  x={Number(props.x)}
+                                  y={Number(props.y) - 14}
+                                  textAnchor="end"
+                                  fontSize={11}
+                                  fontWeight={700}
+                                  fill={GREEN}
+                                  style={{ paintOrder: 'stroke', stroke: '#fff', strokeWidth: 4 }}
+                                >
+                                  {text}
+                                </text>
+                              );
+                            }}
+                          />
+                        </AreaChart>
+                      </ChartContainer>
+                    </div>
+                    <div className="cl-range">
+                      {(
+                        [
+                          ['Low', lowest],
+                          ['High', highest],
+                        ] as const
+                      ).map(([name, p]) => (
+                        <button key={name} onClick={() => focusLedger('all', p.day)}>
+                          {name} · {p.label}
+                          <b>{formatCurrency(p.Balance)}</b>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                  <section className="cl-box cl-peaks">
+                    <div className="cl-heading">
+                      <h2>Largest transactions</h2>
+                    </div>
+                    {[topInflow, topOutflow].map((t, i) =>
+                      t ? (
+                        <button key={t.id} onClick={() => setActionTxn(t)} className={i ? 'cl-out' : 'cl-in'}>
+                          <span>
+                            {i ? <ArrowUp size={16} /> : <ArrowDown size={16} />}Largest {i ? 'outflow' : 'inflow'}
+                            <ChevronRight className="ml-auto" size={15} />
+                          </span>
+                          <strong>{formatCurrency(t.amount)}</strong>
+                          <small>
+                            <b>{t.description}</b>
+                            {format(parseLocalDate(t.date), 'd MMM')}
+                          </small>
+                        </button>
+                      ) : (
+                        <p key={i} className="text-sm text-slate-500">
+                          No {i ? 'outflows' : 'inflows'} this month.
+                        </p>
+                      ),
+                    )}
+                    <Link to="/cash-flow-analysis">
+                      Cash Flow Analysis <ArrowUpRight size={16} />
+                    </Link>
+                  </section>
                 </div>
               )}
-            </div>
-          )}
-
-          {/* Cash Flow Summary — compact rows */}
-          {!loading && (
-            <div className="card-surface p-4">
-              <h3 className="text-sm font-semibold mb-1" style={{ color: INK }}>Cash Flow Summary</h3>
-              <div className="divide-y divide-gray-50">
-                <SummaryRow label="Money In" value={formatCurrency(totalIn)} color={GREEN} />
-                <SummaryRow label="Money Out" value={formatCurrency(totalOut)} color={RED} />
-                <SummaryRow label="Net Profit" value={`${netProfit < 0 ? '−' : ''}${formatCurrency(Math.abs(netProfit))}`} color={netProfit >= 0 ? GREEN : RED} />
-                <SummaryRow label="Closing Balance" value={`${closingBalance < 0 ? '−' : ''}${formatCurrency(Math.abs(closingBalance))}`} />
-              </div>
-            </div>
-          )}
-
-          {/* Top Transactions */}
-          {!loading && (topInflow || topOutflow) && (
-            <div className="card-surface p-4">
-              <h3 className="text-sm font-semibold mb-3" style={{ color: INK }}>Top Transactions</h3>
-              <div className="space-y-2">
-                {topInflow && (
-                  <div className="flex items-center gap-3 rounded-xl p-2.5" style={{ background: GREEN_SOFT }}>
-                    <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: '#fff' }}>
-                      <ArrowDown size={14} style={{ color: GREEN }} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: GREEN }}>Largest Inflow</p>
-                      <p className="text-sm font-semibold text-gray-800 truncate">{topInflow.description}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-bold" style={{ color: GREEN }}>{formatCurrency(topInflow.amount)}</p>
-                      <p className="text-[10px] text-gray-400">{formatDate(topInflow.date)}</p>
-                    </div>
+              <section className="cl-box cl-list" ref={ledger} tabIndex={-1}>
+                <div className="cl-heading">
+                  <h2>
+                    Transactions{' '}
+                    <small>
+                      {filteredTransactions.length}
+                      {filteredTransactions.length !== transactions.length ? ' of ' + transactions.length : ''}
+                    </small>
+                  </h2>
+                  <button className="cl-export" onClick={exportCSV} disabled={!filteredTransactions.length}>
+                    <Download size={15} />
+                    Export CSV
+                  </button>
+                </div>
+                <div className="cl-tools">
+                  <div className="cl-tabs">
+                    {(['all', 'in', 'out'] as const).map((v) => (
+                      <button key={v} aria-pressed={filterType === v} onClick={() => setFilterType(v)}>
+                        {v === 'all' ? 'All' : v === 'in' ? 'Inflow' : 'Outflow'}
+                      </button>
+                    ))}
                   </div>
-                )}
-                {topOutflow && (
-                  <div className="flex items-center gap-3 rounded-xl p-2.5" style={{ background: RED_SOFT }}>
-                    <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: '#fff' }}>
-                      <ArrowUp size={14} style={{ color: RED }} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: RED }}>Largest Outflow</p>
-                      <p className="text-sm font-semibold text-gray-800 truncate">{topOutflow.description}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-bold" style={{ color: RED }}>{formatCurrency(topOutflow.amount)}</p>
-                      <p className="text-[10px] text-gray-400">{formatDate(topOutflow.date)}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+                  <label>
+                    <Search size={16} />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      aria-label="Search transactions"
+                      placeholder="Search transactions…"
+                    />
+                  </label>
+                  <button className="cl-filter" onClick={() => setShowMobileFilters(true)}>
+                    <SlidersHorizontal size={15} /> Filters {mobileFilterCount || ''}
+                  </button>
+                  <select
+                    aria-label="Category"
+                    value={filterCategory}
+                    onChange={(e) => setFilterCategory(e.target.value)}
+                    className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-green-100 shadow-sm"
+                  >
+                    <option value="">All Categories</option>
+                    {[...new Set([...ALL_CATEGORIES, ...transactions.map((t) => t.category)])].map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
 
-          {/* Filters */}
-          <div className="space-y-2.5">
-            <div className="flex gap-1.5">
-              {(['all', 'in', 'out'] as const).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setFilterType(v)}
-                  className={`flex-1 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-                    filterType === v ? 'text-white' : 'bg-gray-100 text-gray-600 active:bg-gray-200'
-                  }`}
-                  style={filterType === v ? { background: GREEN } : undefined}
-                >
-                  {v === 'all' ? 'All' : v === 'in' ? 'Inflow' : 'Outflow'}
-                </button>
-              ))}
-            </div>
+                  <select
+                    aria-label="Payment mode"
+                    value={filterMode}
+                    onChange={(e) => setFilterMode(e.target.value)}
+                    className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-green-100 shadow-sm"
+                  >
+                    <option value="">All Modes</option>
+                    {PAYMENT_MODES.map((pm) => (
+                      <option key={pm.value} value={pm.value}>
+                        {pm.label}
+                      </option>
+                    ))}
+                  </select>
 
-            <div className="relative">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search transactions..."
-                className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-700 bg-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-300"
-              />
-            </div>
-
-            <button
-              onClick={() => setShowMobileFilters(true)}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 active:bg-gray-50 transition-colors"
-            >
-              <SlidersHorizontal size={14} /> Filters{mobileFilterCount > 0 ? ` • ${mobileFilterCount}` : ''}
-            </button>
-          </div>
-
-          {/* Recent Transactions */}
-          <div>
-            <h3 className="text-sm font-bold text-gray-900 mb-2 px-0.5">Recent Transactions</h3>
-            <div className="space-y-2">
-              {loading ? (
-                Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="card-surface p-3.5 flex items-center gap-3 skeleton">
-                    <div className="w-10 h-10 rounded-full bg-gray-100 shrink-0" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-3.5 bg-gray-100 rounded w-2/3" />
-                      <div className="h-3 bg-gray-100 rounded w-1/3" />
-                    </div>
-                  </div>
-                ))
-              ) : filteredTransactions.length === 0 ? (
-                transactions.length === 0 ? (
-                  <div className="card-surface flex flex-col items-center gap-3 py-12 px-4 text-center">
-                    <span className="text-4xl">💸</span>
-                    <p className="text-gray-700 font-semibold">No transactions in {getMonthLabel(year, month)}</p>
-                    <button
-                      onClick={openAddForm}
-                      className="mt-1 inline-flex items-center gap-2 px-4 py-2.5 text-white rounded-lg text-sm font-medium active:opacity-90 transition-opacity"
-                      style={{ background: GREEN }}
-                    >
-                      <Plus size={14} /> Add Transaction
+                  <select
+                    aria-label="Sort"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as SortBy)}
+                    className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-green-100 shadow-sm"
+                  >
+                    <option value="date-desc">Date: Newest First</option>
+                    <option value="date-asc">Date: Oldest First</option>
+                    <option value="amount-desc">Amount: Highest First</option>
+                    <option value="amount-asc">Amount: Lowest First</option>
+                  </select>
+                </div>
+                {hasActiveFilters && (
+                  <div className="cl-filtered" aria-live="polite">
+                    {selectedDay && (
+                      <button onClick={() => setSelectedDay(null)}>
+                        {series[selectedDay - 1]?.fullLabel}
+                        <X size={13} />
+                      </button>
+                    )}
+                    {filteredTransactions.length !== transactions.length && (
+                      <span>
+                        Filtered net{' '}
+                        <b>
+                          {formatCurrency(
+                            filteredTransactions.reduce((s, t) => s + (t.type === 'in' ? Number(t.amount) : -t.amount), 0),
+                          )}
+                        </b>
+                      </span>
+                    )}
+                    <button onClick={resetFilters}>
+                      Clear filters <X size={13} />
                     </button>
                   </div>
-                ) : (
-                  <p className="text-center text-gray-400 text-sm py-10">No transactions match the current filters.</p>
-                )
-              ) : (
-                filteredTransactions.map((t) => (
-                  <div
-                    key={t.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setActionTxn(t)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActionTxn(t); } }}
-                    className="card-surface flex items-center gap-3 p-3.5 active:bg-gray-50 transition-colors cursor-pointer"
-                  >
-                    <span
-                      className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-                      style={{ background: t.type === 'in' ? GREEN_SOFT : RED_SOFT }}
-                    >
-                      {t.type === 'in'
-                        ? <ArrowDown size={16} style={{ color: GREEN }} />
-                        : <ArrowUp size={16} style={{ color: RED }} />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-gray-800 text-sm truncate">{t.description}</p>
-                      <p className="text-xs text-gray-400 mt-0.5 truncate">{t.category}</p>
-                      <p className="text-[11px] text-gray-400 mt-0.5">{t.payment_mode.toUpperCase()} · {formatDate(t.date)}</p>
-                    </div>
-                    <p className="font-bold text-sm whitespace-nowrap shrink-0" style={{ color: t.type === 'in' ? GREEN : RED }}>
-                      {t.type === 'out' && '−'}{formatCurrency(t.amount)}
-                    </p>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* ================================================================
-            DESKTOP — existing Cash Flow layout, unchanged
-        ================================================================= */}
-        <div className="hidden md:block space-y-6">
-
-        {/* Period controls */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 bg-white border border-gray-100 rounded-xl px-3 py-2 shadow-sm">
-              <button onClick={prevMonth} className="text-gray-400 hover:text-gray-700 transition-colors">
-                <ChevronLeft size={16} />
-              </button>
-              <span className="text-sm font-semibold text-gray-800 min-w-[120px] text-center select-none">
-                {getMonthLabel(year, month)}
-              </span>
-              <button
-                onClick={nextMonth}
-                disabled={isCurrentMonth}
-                className="text-gray-400 hover:text-gray-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-            {isCurrentMonth ? (
-              <span className="text-xs font-semibold px-3 py-2 rounded-xl" style={{ background: GREEN_SOFT, color: GREEN }}>
-                This Month
-              </span>
-            ) : (
-              <button
-                onClick={jumpToThisMonth}
-                className="text-xs font-semibold px-3 py-2 rounded-xl bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
-              >
-                Jump to This Month
-              </button>
-            )}
-          </div>
-
-          <Button variant="outline" size="sm" onClick={exportCSV} disabled={filteredTransactions.length === 0}>
-            <Download size={14} /> Export CSV
-          </Button>
-        </div>
-
-        {/* Financial Summary Strip — one unified panel */}
-        {loading ? (
-          <div className="h-[92px] card-surface skeleton" />
-        ) : (
-          <div className="card-surface flex overflow-x-auto sm:overflow-visible divide-x divide-gray-100 snap-x snap-mandatory">
-            <SummaryItem Icon={Scale} label="Opening Balance" value={openingBalance} negative />
-            <SummaryItem Icon={ArrowUpRight} label="Total Inflow" value={totalIn} valueColor={GREEN} />
-            <SummaryItem Icon={ArrowDownRight} label="Total Outflow" value={totalOut} valueColor={RED} />
-            <SummaryItem Icon={PiggyBank} label="Net Profit" value={netProfit} negative valueColor={netProfit >= 0 ? GREEN : RED} />
-            <SummaryItem Icon={Wallet} label="Closing Balance" value={closingBalance} negative valueColor={INK} />
-          </div>
-        )}
-
-        {/* Cash Movement chart + supporting insights */}
-        {loading ? (
-          <div className="grid grid-cols-1 lg:grid-cols-[1.8fr_1fr] gap-5">
-            <div className="card-surface skeleton" />
-            <div className="flex flex-col gap-5">
-              <div className="h-[220px] card-surface skeleton" />
-              <div className="h-[190px] card-surface skeleton" />
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-[1.8fr_1fr] gap-5">
-
-            {/* Cash Movement */}
-            <div className="card-surface p-6 flex flex-col">
-              <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
-                <h3 className="text-base font-semibold" style={{ color: INK }}>Cash Movement</h3>
-              </div>
-
-              {series.length > 0 ? (
-                <div className="flex-1 min-h-[260px]">
-                  <ChartContainer>
-                    <AreaChart data={series} margin={{ top: 12, right: 28, left: 0, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="balanceGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={GREEN} stopOpacity={0.24} />
-                          <stop offset="95%" stopColor={GREEN} stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
-                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} axisLine={false} minTickGap={24} />
-                      <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} width={44} />
-                      <Tooltip
-                        contentStyle={{ background: '#fff', border: '1px solid #f3f4f6', borderRadius: 12, fontSize: 12, boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}
-                        formatter={(val) => ['₹' + Number(val).toLocaleString('en-IN'), 'Balance']}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="Balance"
-                        stroke={GREEN}
-                        strokeWidth={2.5}
-                        fill="url(#balanceGradient)"
-                        label={(props: { x?: number | string; y?: number | string; index?: number }) => {
-                          if (props.index !== lastPointIndex || props.x === undefined || props.y === undefined) return <g />;
-                          const bal = series[lastPointIndex].Balance;
-                          const text = `${bal < 0 ? '−' : ''}${formatCurrency(Math.abs(bal))}`;
-                          return (
-                            <text
-                              x={Number(props.x)}
-                              y={Number(props.y) - 14}
-                              textAnchor="end"
-                              fontSize={11}
-                              fontWeight={700}
-                              fill={GREEN}
-                              style={{ paintOrder: 'stroke', stroke: '#fff', strokeWidth: 4 }}
-                            >
-                              {text}
-                            </text>
-                          );
-                        }}
-                      />
-                    </AreaChart>
-                  </ChartContainer>
-                </div>
-              ) : (
-                <div className="flex-1 min-h-[260px] flex items-center justify-center">
-                  <p className="text-sm text-gray-400">No transactions in {getMonthLabel(year, month)}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Right rail */}
-            <div className="flex flex-col gap-5">
-
-              {/* Cash Flow Summary */}
-              <div className="card-surface p-5">
-                <h3 className="text-sm font-semibold mb-1" style={{ color: INK }}>Cash Flow Summary</h3>
-                <div className="divide-y divide-gray-50">
-                  <SummaryRow label="Money In" value={formatCurrency(totalIn)} color={GREEN} />
-                  <SummaryRow label="Money Out" value={formatCurrency(totalOut)} color={RED} />
-                  <SummaryRow label="Net Profit" value={`${netProfit < 0 ? '−' : ''}${formatCurrency(Math.abs(netProfit))}`} color={netProfit >= 0 ? GREEN : RED} />
-                  <SummaryRow label="Closing Balance" value={`${closingBalance < 0 ? '−' : ''}${formatCurrency(Math.abs(closingBalance))}`} />
-                </div>
-              </div>
-
-              {/* Top Transactions */}
-              <div className="card-surface p-5">
-                <h3 className="text-sm font-semibold mb-3" style={{ color: INK }}>Top Transactions</h3>
-                <div className="space-y-2">
-                  {topInflow && (
-                    <div className="flex items-center gap-3 rounded-xl p-2.5" style={{ background: GREEN_SOFT }}>
-                      <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: '#fff' }}>
-                        <ArrowDown size={14} style={{ color: GREEN }} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: GREEN }}>Largest Inflow</p>
-                        <p className="text-sm font-semibold text-gray-800 truncate">{topInflow.description}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-sm font-bold" style={{ color: GREEN }}>{formatCurrency(topInflow.amount)}</p>
-                        <p className="text-[10px] text-gray-400">{formatDate(topInflow.date)}</p>
-                      </div>
-                    </div>
-                  )}
-                  {topOutflow && (
-                    <div className="flex items-center gap-3 rounded-xl p-2.5" style={{ background: RED_SOFT }}>
-                      <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: '#fff' }}>
-                        <ArrowUp size={14} style={{ color: RED }} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: RED }}>Largest Outflow</p>
-                        <p className="text-sm font-semibold text-gray-800 truncate">{topOutflow.description}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-sm font-bold" style={{ color: RED }}>{formatCurrency(topOutflow.amount)}</p>
-                        <p className="text-[10px] text-gray-400">{formatDate(topOutflow.date)}</p>
-                      </div>
-                    </div>
-                  )}
-                  {!topInflow && !topOutflow && (
-                    <p className="text-xs text-gray-400 py-2">No transactions this month.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Recent Transactions */}
-        <Card padding={false}>
-          <div className="px-6 py-4 border-b border-gray-100">
-            <CardTitle>Recent Transactions</CardTitle>
-          </div>
-
-          {/* Filter / Search Bar */}
-          <div className="px-6 py-3 border-b border-gray-100 flex flex-col sm:flex-row gap-2 flex-wrap items-stretch sm:items-center">
-            <div className="flex gap-1.5 shrink-0">
-              {(['all', 'in', 'out'] as const).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setFilterType(v)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                    filterType === v ? 'text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                  style={filterType === v ? { background: GREEN } : undefined}
-                >
-                  {v === 'all' ? 'All' : v === 'in' ? 'Inflow' : 'Outflow'}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative flex-1 min-w-[160px]">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search transactions..."
-                className="w-full pl-8 pr-3 py-1.5 border border-gray-200 rounded-xl text-xs text-gray-700 bg-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-green-100 focus:border-green-300 shadow-sm"
-              />
-            </div>
-
-            <select
-              value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
-              className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-green-100 shadow-sm"
-            >
-              <option value="">All Categories</option>
-              {ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-
-            <select
-              value={filterMode}
-              onChange={(e) => setFilterMode(e.target.value)}
-              className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-green-100 shadow-sm"
-            >
-              <option value="">All Modes</option>
-              {PAYMENT_MODES.map((pm) => <option key={pm.value} value={pm.value}>{pm.label}</option>)}
-            </select>
-
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortBy)}
-              className="px-3 py-1.5 border border-gray-200 rounded-xl text-xs text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-green-100 shadow-sm"
-            >
-              <option value="date-desc">Date: Newest First</option>
-              <option value="date-asc">Date: Oldest First</option>
-              <option value="amount-desc">Amount: Highest First</option>
-              <option value="amount-asc">Amount: Lowest First</option>
-            </select>
-
-            {hasActiveFilters && (
-              <button
-                onClick={resetFilters}
-                className="flex items-center gap-1 text-xs font-medium"
-                style={{ color: GREEN }}
-              >
-                <X size={12} /> Reset filters
-              </button>
-            )}
-          </div>
-
-          {/* Desktop table */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 bg-gray-50">
-                  <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Date</th>
-                  <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Description</th>
-                  <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Category</th>
-                  <th className="px-5 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Mode</th>
-                  <th className="px-5 py-3.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Amount</th>
-                  <th className="px-5 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {loading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={i}>
-                      {Array.from({ length: 6 }).map((__, j) => (
-                        <td key={j} className="px-5 py-4">
-                          <div className="h-4 bg-gray-200 rounded skeleton" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                ) : (
-                  <>
-                    {filteredTransactions.map((t) => (
-                      <tr key={t.id} className="group hover:bg-gray-50 transition-colors">
-                        <td className="px-5 py-4 text-gray-500 whitespace-nowrap text-sm">{formatDate(t.date)}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-3">
-                            <span
-                              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-                              style={{ background: t.type === 'in' ? GREEN_SOFT : RED_SOFT }}
-                            >
-                              {t.type === 'in'
-                                ? <ArrowDown size={14} style={{ color: GREEN }} />
-                                : <ArrowUp size={14} style={{ color: RED }} />}
-                            </span>
-                            <p className="font-medium text-gray-800 max-w-[240px] truncate">{t.description}</p>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 text-gray-600">{t.category}</td>
-                        <td className="px-5 py-4">
-                          <span className="text-[10px] font-semibold uppercase bg-gray-50 border border-gray-100 text-gray-400 px-2 py-0.5 rounded-full">
-                            {t.payment_mode}
-                          </span>
-                        </td>
-                        <td className="px-5 py-4 text-right font-bold text-base whitespace-nowrap" style={{ color: t.type === 'in' ? GREEN : RED }}>
-                          {t.type === 'out' && '−'}{formatCurrency(t.amount)}
-                        </td>
-                        <td className="px-5 py-4 text-center">
-                          <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                            <button
-                              onClick={() => openEdit(t)}
-                              className="p-1 rounded-lg hover:bg-green-50 text-gray-400 hover:text-green-600 transition-colors"
-                              title="Edit transaction"
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(t.id)}
-                              className="p-1 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors"
-                              title="Delete transaction"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-
-                    {filteredTransactions.length === 0 && transactions.length === 0 && (
-                      <tr>
-                        <td colSpan={6} className="px-6 py-16 text-center">
-                          <div className="flex flex-col items-center gap-3">
-                            <span className="text-5xl">💸</span>
-                            <p className="text-gray-600 font-semibold text-base">No transactions in {getMonthLabel(year, month)}</p>
-                            <button
-                              onClick={openAddForm}
-                              className="mt-1 inline-flex items-center gap-2 px-4 py-2 text-white rounded-lg text-sm font-medium transition-opacity hover:opacity-90"
-                              style={{ background: GREEN }}
-                            >
-                              <Plus size={14} /> Add Transaction
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                    {filteredTransactions.length === 0 && transactions.length > 0 && (
-                      <tr>
-                        <td colSpan={6} className="px-6 py-10 text-center text-gray-400 text-sm">
-                          No transactions match the current filters.
-                        </td>
-                      </tr>
-                    )}
-                  </>
                 )}
-              </tbody>
-            </table>
-          </div>
-
-        </Card>
+                {filteredTransactions.length ? (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Transaction</th>
+                        <th>Category</th>
+                        <th>Mode</th>
+                        <th>Amount</th>
+                        <th title="Balance after each transaction in chronological order">Balance</th>
+                        <th aria-label="Actions" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredTransactions.map((t) => (
+                        <tr key={t.id}>
+                          <td>{format(parseLocalDate(t.date), 'dd MMM')}</td>
+                          <td>
+                            <button className="cl-detail" onClick={() => setActionTxn(t)}>
+                              <span style={{ background: t.type === 'in' ? GREEN_SOFT : RED_SOFT }}>
+                                {t.type === 'in' ? (
+                                  <ArrowDown size={15} color={GREEN} />
+                                ) : (
+                                  <ArrowUp size={15} color={RED} />
+                                )}
+                              </span>
+                              <span>
+                                {t.description}
+                                <small>
+                                  {format(parseLocalDate(t.date), 'dd MMM')} · {t.category} ·{' '}
+                                  {t.payment_mode.toUpperCase()}
+                                </small>
+                              </span>
+                            </button>
+                          </td>
+                          <td>{t.category}</td>
+                          <td>{t.payment_mode.toUpperCase()}</td>
+                          <td style={{ color: t.type === 'in' ? '#087856' : '#bf4646' }}>
+                            {t.type === 'in' ? '+' : '−'}
+                            {formatCurrency(t.amount)}
+                            <small>Bal. {formatCurrency(balances.get(t.id)!)}</small>
+                          </td>
+                          <td>{formatCurrency(balances.get(t.id)!)}</td>
+                          <td>
+                            <div className="flex">
+                              <button title="Edit transaction" onClick={() => openEdit(t)}>
+                                <Pencil size={15} />
+                              </button>
+                              <button title="Delete transaction" onClick={() => handleDelete(t.id)}>
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="text-center py-12 text-sm text-slate-500">
+                    {transactions.length ? (
+                      'No transactions match these filters.'
+                    ) : (
+                      <>
+                        No transactions in {getMonthLabel(year, month)}.{' '}
+                        <button className="underline" onClick={openAddForm}>
+                          Add transaction
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
         </div>
       </div>
-
       {/* Add / Edit Transaction Modal */}
       <Modal
         isOpen={showForm}
@@ -1115,7 +875,6 @@ export function CashFlow() {
         size="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-5">
-
           {/* Date */}
           <Input
             label="Date"
@@ -1166,11 +925,15 @@ export function CashFlow() {
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500"
             >
-              {editingTransaction && form.type === editingTransaction.type && !(form.type === 'in' ? IN_CATEGORIES : OUT_CATEGORIES).includes(form.category) && (
-                <option value={form.category}>{form.category} (existing)</option>
-              )}
+              {editingTransaction &&
+                form.type === editingTransaction.type &&
+                !(form.type === 'in' ? IN_CATEGORIES : OUT_CATEGORIES).includes(form.category) && (
+                  <option value={form.category}>{form.category} (existing)</option>
+                )}
               {(form.type === 'in' ? IN_CATEGORIES : OUT_CATEGORIES).map((c) => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c} value={c}>
+                  {c}
+                </option>
               ))}
             </select>
           </div>
@@ -1232,10 +995,14 @@ export function CashFlow() {
                 value={form.razorpay_fee}
                 onChange={(e) => setForm((f) => ({ ...f, razorpay_fee: e.target.value }))}
               />
-              <p className="text-xs text-gray-600">Enter the full payment amount above, before fees. A fee creates a separate Money OUT transaction on the same date.</p>
+              <p className="text-xs text-gray-600">
+                Enter the full payment amount above, before fees. A fee creates a separate Money OUT transaction on
+                the same date.
+              </p>
               {Number(form.razorpay_fee) > 0 && Number(form.amount) >= Number(form.razorpay_fee) && (
                 <p className="text-sm font-semibold text-green-800">
-                  Money IN {formatCurrency(Number(form.amount))} − Fee {formatCurrency(Number(form.razorpay_fee))} = Net {formatCurrency(Number(form.amount) - Number(form.razorpay_fee))}
+                  Money IN {formatCurrency(Number(form.amount))} − Fee {formatCurrency(Number(form.razorpay_fee))}{' '}
+                  = Net {formatCurrency(Number(form.amount) - Number(form.razorpay_fee))}
                 </p>
               )}
             </div>
@@ -1260,7 +1027,9 @@ export function CashFlow() {
             >
               <option value="">— None —</option>
               {SUB_BRANDS.map((sb) => (
-                <option key={sb} value={sb}>{sb}</option>
+                <option key={sb} value={sb}>
+                  {sb}
+                </option>
               ))}
             </select>
           </div>
@@ -1273,8 +1042,18 @@ export function CashFlow() {
           )}
 
           {/* Submit */}
-          <Button type="submit" className="w-full" loading={submitting || loadingFee} disabled={feeLoadFailed} style={{ background: GREEN }}>
-            {editingTransaction ? 'Update Transaction' : form.type === 'in' && form.payment_mode === 'razorpay' && Number(form.razorpay_fee) > 0 ? 'Add Payment & Fee' : 'Add Transaction'}
+          <Button
+            type="submit"
+            className="w-full"
+            loading={submitting || loadingFee}
+            disabled={feeLoadFailed}
+            style={{ background: GREEN }}
+          >
+            {editingTransaction
+              ? 'Update Transaction'
+              : form.type === 'in' && form.payment_mode === 'razorpay' && Number(form.razorpay_fee) > 0
+                ? 'Add Payment & Fee'
+                : 'Add Transaction'}
           </Button>
         </form>
       </Modal>
@@ -1285,28 +1064,39 @@ export function CashFlow() {
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-gray-700">Category</label>
             <select
+              aria-label="Category"
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
               className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-green-100"
             >
               <option value="">All Categories</option>
-              {ALL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {[...new Set([...ALL_CATEGORIES, ...transactions.map((t) => t.category)])].map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-gray-700">Payment Mode</label>
             <select
+              aria-label="Payment mode"
               value={filterMode}
               onChange={(e) => setFilterMode(e.target.value)}
               className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-green-100"
             >
               <option value="">All Modes</option>
-              {PAYMENT_MODES.map((pm) => <option key={pm.value} value={pm.value}>{pm.label}</option>)}
+              {PAYMENT_MODES.map((pm) => (
+                <option key={pm.value} value={pm.value}>
+                  {pm.label}
+                </option>
+              ))}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-gray-700">Sort</label>
             <select
+              aria-label="Sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortBy)}
               className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-green-100"
@@ -1341,12 +1131,14 @@ export function CashFlow() {
                 className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
                 style={{ background: actionTxn.type === 'in' ? GREEN_SOFT : RED_SOFT }}
               >
-                {actionTxn.type === 'in'
-                  ? <ArrowDown size={18} style={{ color: GREEN }} />
-                  : <ArrowUp size={18} style={{ color: RED }} />}
+                {actionTxn.type === 'in' ? (
+                  <ArrowDown size={18} style={{ color: GREEN }} />
+                ) : (
+                  <ArrowUp size={18} style={{ color: RED }} />
+                )}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-gray-900 truncate">{actionTxn.description}</p>
+                <p className="font-semibold text-gray-900 break-words">{actionTxn.description}</p>
                 <p className="text-xs text-gray-400">{actionTxn.category}</p>
               </div>
             </div>
@@ -1354,7 +1146,8 @@ export function CashFlow() {
               <div className="flex items-center justify-between px-3.5 py-2.5">
                 <span className="text-xs text-gray-500">Amount</span>
                 <span className="text-sm font-bold" style={{ color: actionTxn.type === 'in' ? GREEN : RED }}>
-                  {actionTxn.type === 'out' && '−'}{formatCurrency(actionTxn.amount)}
+                  {actionTxn.type === 'out' && '−'}
+                  {formatCurrency(actionTxn.amount)}
                 </span>
               </div>
               <div className="flex items-center justify-between px-3.5 py-2.5">
@@ -1374,13 +1167,21 @@ export function CashFlow() {
             </div>
             <div className="flex gap-3">
               <button
-                onClick={() => { const t = actionTxn; setActionTxn(null); openEdit(t); }}
+                onClick={() => {
+                  const t = actionTxn;
+                  setActionTxn(null);
+                  openEdit(t);
+                }}
                 className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 active:bg-gray-50 transition-colors"
               >
                 <Pencil size={15} /> Edit
               </button>
               <button
-                onClick={() => { const id = actionTxn.id; setActionTxn(null); handleDelete(id); }}
+                onClick={() => {
+                  const id = actionTxn.id;
+                  setActionTxn(null);
+                  handleDelete(id);
+                }}
                 className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold text-white active:opacity-90 transition-opacity"
                 style={{ background: RED }}
               >

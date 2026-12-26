@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { generateDocNumber } from '../utils/documentNumber';
 
@@ -19,12 +19,16 @@ export function useReceipts(filters?: Filters) {
   const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
   const enabled = filters?.enabled !== false;
   const [loading, setLoading] = useState(enabled);
+  const [error, setError] = useState(false);
+  const request = useRef(0);
   const filterStart = filters?.start;
   const filterEnd = filters?.end;
   const filterBrand = filters?.sub_brand;
 
   const fetch = useCallback(async () => {
     if (!enabled) { setLoading(false); return; }
+    const id = ++request.current;
+    setError(false);
     setLoading(true);
     let q = supabase
       .from('payment_receipts')
@@ -34,7 +38,9 @@ export function useReceipts(filters?: Filters) {
     if (filterStart) q = q.gte('date', filterStart);
     if (filterEnd) q = q.lte('date', filterEnd);
     if (filterBrand) q = q.eq('sub_brand', filterBrand);
-    const { data } = await q;
+    const { data, error } = await q;
+    if (id !== request.current) return;
+    setError(Boolean(error));
     setReceipts((data || []) as PaymentReceipt[]);
     setLoading(false);
   }, [filterBrand, filterEnd, filterStart, enabled]);
@@ -69,7 +75,7 @@ export function useReceipts(filters?: Filters) {
     await fetch();
   }
 
-  return { receipts, loading, refetch: fetch, createReceipt, updateReceipt, deleteReceipt };
+  return { receipts, loading, error, refetch: fetch, createReceipt, updateReceipt, deleteReceipt };
 }
 
 export async function generateReceiptNumber(paymentDate?: string): Promise<string> {

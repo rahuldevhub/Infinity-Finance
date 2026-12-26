@@ -1,3 +1,4 @@
+import './DocumentEditor.css';
 import { PageSkeleton } from '../components/ui/PageSkeleton';
 /* eslint-disable @typescript-eslint/no-explicit-any -- Existing form integrates polymorphic Supabase document payloads. */
 import { useState, useEffect } from 'react';
@@ -59,7 +60,7 @@ export function CreateReceipt() {
   const [receiptNumber, setReceiptNumber] = useState('');
   const [paymentDate, setPaymentDate] = useState(toLocalDateString());
   const [subBrand, setSubBrand] = useState('Ritera Publishing');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(prefillProjectId && !isEditing ? prefillAmount || '' : '');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('bank');
   const [paymentReference, setPaymentReference] = useState('');
   const [towards, setTowards] = useState('');
@@ -368,7 +369,7 @@ export function CreateReceipt() {
   if (savedReceipt) {
     return (
       <div className="min-h-full bg-gray-50">
-        <TopBar title="New Payment Receipt" />
+        <TopBar hideHelpAndNotifications title="New Payment Receipt" />
         <div className="max-w-lg mx-auto mt-20 text-center px-4">
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg className="w-8 h-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -411,288 +412,349 @@ export function CreateReceipt() {
   if (loadingEdit) {
     return (
       <div className="min-h-full bg-gray-50">
-        <TopBar title="Edit Receipt" />
+        <TopBar hideHelpAndNotifications title="Edit Receipt" />
         <PageSkeleton form />
       </div>
     );
   }
 
   return (
-    <div className="min-h-full bg-gray-50">
-      <TopBar title={isEditing ? 'Edit Receipt' : 'New Payment Receipt'} />
-
-      <div className="max-w-7xl mx-auto px-4 md:px-6 pt-5 pb-32 lg:pb-5 space-y-4">
-
-        {/* Back link */}
-        <button
-          onClick={() => navigate(linkedProjectId ? `/projects/${linkedProjectId}` : '/receipts')}
-          className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700"
-        >
-          <ArrowLeft size={16} /> Back to Receipts
-        </button>
-
-        {/* Error */}
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{error}</div>
-        )}
-
-        {linkedProjectId && (
-          <Card>
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs uppercase font-semibold text-gray-400">Project Payment</p>
-                <p className="font-bold text-gray-900 mt-1">{projectName || 'Linked project'}</p>
-                <p className="text-sm text-gray-500 mt-1">{selectedClient?.name || 'Project client'}</p>
+    <div className="de-page">
+      <TopBar
+        hideHelpAndNotifications
+        title={isEditing ? 'Edit Receipt' : 'New Payment Receipt'}
+        actions={
+          <button
+            className="de-back"
+            onClick={() => navigate(linkedProjectId ? `/projects/${linkedProjectId}` : '/receipts')}
+          >
+            <ArrowLeft size={15} />
+            {linkedProjectId ? 'Project' : 'Receipts'}
+          </button>
+        }
+      />
+      <div className="de-layout de-receipt">
+        <div className="de-fields">
+          {linkedProjectId && (
+            <Card>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs uppercase font-semibold text-gray-400">Project Payment</p>
+                  <p className="font-bold text-gray-900 mt-1">{projectName || 'Linked project'}</p>
+                  <p className="text-sm text-gray-500 mt-1">{selectedClient?.name || 'Project client'}</p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold capitalize">
+                  {projectPaymentSummary?.payment_state || 'loading'}
+                </span>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold capitalize">{projectPaymentSummary?.payment_state || 'loading'}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-3 mt-4 text-sm">
-              <div><p className="text-xs text-gray-400">Contract</p><p className="font-semibold">{projectPaymentSummary?.contract_value == null ? '—' : formatCurrency(projectPaymentSummary.contract_value)}</p></div>
-              <div><p className="text-xs text-gray-400">Received</p><p className="font-semibold text-green-700">{formatCurrency(projectPaymentSummary?.total_received || 0)}</p></div>
-              <div><p className="text-xs text-gray-400">Outstanding</p><p className="font-semibold text-amber-700">{projectPaymentSummary?.outstanding == null ? '—' : formatCurrency(projectPaymentSummary.outstanding)}</p></div>
+              <div className="grid grid-cols-3 gap-3 mt-4 text-sm">
+                <div>
+                  <p className="text-xs text-gray-400">Contract</p>
+                  <p className="font-semibold">
+                    {projectPaymentSummary?.contract_value == null
+                      ? '—'
+                      : formatCurrency(projectPaymentSummary.contract_value)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-400">Received</p>
+                  <p className="font-semibold text-green-700">
+                    {formatCurrency(projectPaymentSummary?.total_received || 0)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-400">Outstanding</p>
+                  <p className="font-semibold text-amber-700">
+                    {projectPaymentSummary?.outstanding == null
+                      ? '—'
+                      : formatCurrency(projectPaymentSummary.outstanding)}
+                  </p>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          <Card className="de-card">
+            <h2>Receipt details</h2>
+            <div className="de-three">
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Receipt Number</label>
+                <Input
+                  aria-label="Receipt number"
+                  value={receiptNumber}
+                  onChange={e => setReceiptNumber(e.target.value)}
+                  placeholder="RCP-2025-0001"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Sub-brand</label>
+                <select
+                  aria-label="Sub-brand"
+                  value={subBrand}
+                  onChange={e => setSubBrand(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {SUB_BRANDS.map(b => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Payment Date</label>
+                <Input
+                  type="date"
+                  aria-label="Payment date"
+                  value={paymentDate}
+                  onChange={e => setPaymentDate(e.target.value)}
+                />
+              </div>
             </div>
           </Card>
-        )}
 
-        {/* ── Receipt Details ── */}
-        <Card padding={false} className="p-4 lg:p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Receipt Details</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Receipt Number</label>
-              <Input
-                value={receiptNumber}
-                onChange={e => setReceiptNumber(e.target.value)}
-                placeholder="RCP-2025-0001"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Sub-brand</label>
-              <select
-                value={subBrand}
-                onChange={e => setSubBrand(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                {SUB_BRANDS.map(b => (
-                  <option key={b} value={b}>{b}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Payment Date</label>
-              <Input type="date" value={paymentDate} onChange={e => setPaymentDate(e.target.value)} />
-            </div>
-          </div>
-        </Card>
-
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4 items-start">
-          <div className="contents lg:block lg:min-w-0 lg:space-y-4">
-        {/* ── Client ── */}
-        <Card padding={false} className="order-1 p-4 lg:order-none lg:p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-gray-700">Client</h3>
-            <button
-              type="button"
-              onClick={() => {
-                setUseManualClient(!useManualClient);
-                setSelectedClient(null);
-                setClientNameOverride('');
-              }}
-              className="text-xs text-blue-600 hover:underline"
-            >
-              {useManualClient ? 'Pick from client list' : 'Enter manually'}
-            </button>
-          </div>
-
-          {useManualClient ? (
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Client Name</label>
-              <Input
-                value={clientNameOverride}
-                onChange={e => setClientNameOverride(e.target.value)}
-                placeholder="Client / company name"
-              />
-            </div>
-          ) : (
-            <ClientSelector
-              clients={clients}
-              selected={selectedClient}
-              onSelect={handleClientSelect}
-              onClear={() => { setSelectedClient(null); setClientEmail(''); }}
-              onCreateClient={createClient}
-            />
-          )}
-
-          {/* Email field */}
-          <div className="mt-3">
-            <label className="block text-xs font-medium text-gray-600 mb-1">
-              <span className="flex items-center gap-1.5">
-                <Mail size={12} className="text-gray-400" />
-                Client Email <span className="text-gray-400 font-normal">(for receipt delivery)</span>
-              </span>
-            </label>
-            <input
-              type="email"
-              value={clientEmail}
-              onChange={e => setClientEmail(e.target.value)}
-              placeholder="client@example.com"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          {/* Send email checkbox — only show if email is entered and not editing */}
-          {clientEmail.trim() && !isEditing && (
-            <label className="flex items-center gap-2.5 mt-3 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={sendEmail}
-                onChange={e => setSendEmail(e.target.checked)}
-                className="w-4 h-4 rounded accent-blue-600"
-              />
-              <span className="text-sm text-gray-700">
-                Send receipt to client by email after saving
-              </span>
-            </label>
-          )}
-        </Card>
-
-        {/* ── Towards ── */}
-        <Card padding={false} className="order-4 p-4 lg:order-none lg:p-5">
-          <label htmlFor="receipt-payment-towards" className="block text-sm font-semibold text-gray-700 mb-3">
-            Payment Towards <span className="font-normal text-gray-400">(optional)</span>
-          </label>
-          <select
-            id="receipt-payment-towards"
-            value={towards}
-            onChange={e => setTowards(e.target.value)}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="">Select payment stage</option>
-            {towards && !PAYMENT_STAGES.some(stage => stage.toLowerCase() === towards.toLowerCase()) && (
-              <option value={towards}>{towards}</option>
-            )}
-            {PAYMENT_STAGES.map(stage => (
-              <option key={stage} value={stage.toLowerCase() === towards.toLowerCase() ? towards : stage}>{stage}</option>
-            ))}
-          </select>
-        </Card>
-
-        {/* ── Notes ── */}
-        <Card padding={false} className="order-5 p-4 lg:order-none lg:p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Notes</h3>
-          <textarea
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            rows={3}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
-            placeholder="Additional notes…"
-          />
-        </Card>
-
-          </div>
-          <div className="contents lg:block lg:min-w-0 lg:space-y-4">
-        {/* ── Amount ── */}
-        <Card padding={false} className="order-2 p-4 lg:order-none lg:p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Amount Received</h3>
-          {linkedProjectId && installments.length > 0 && (
-            <div className="mb-3">
-              <label className="block text-xs font-medium text-gray-600 mb-1">Payment installment</label>
-              <select
-                value={linkedScheduleItemId || ''}
-                onChange={(event) => {
-                  const installmentId = event.target.value || null;
-                  setLinkedScheduleItemId(installmentId);
-                  const installment = installments.find((item) => item.id === installmentId);
-                  if (installment) {
-                    setAmount(String(installment.remaining));
-                    setTowards(installment.label);
-                  }
-                }}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">General project balance</option>
-                {installments.map((item) => (
-                  <option key={item.id} value={item.id} disabled={item.remaining <= 0}>
-                    {item.installment_number}. {item.label} — {formatCurrency(item.remaining)} remaining
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-medium text-sm">INR</span>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={amount}
-              onChange={e => setAmount(e.target.value)}
-              placeholder="0.00"
-              className="w-full border border-gray-300 rounded-lg pl-14 pr-4 py-2.5 text-2xl font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          {amount && Number.isFinite(parseFloat(amount)) && parseFloat(amount) > 0 && (
-            <p className="mt-2 text-xs leading-relaxed text-gray-500">{amountToWords(parseFloat(amount))}</p>
-          )}
-        </Card>
-
-        {/* ── Payment Mode ── */}
-        <Card padding={false} className="order-3 p-4 lg:order-none lg:p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Payment Mode</h3>
-          <div className="flex flex-wrap gap-2">
-            {PAYMENT_MODES.map(mode => (
+          <Card className="de-card">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-gray-700">Client</h3>
               <button
-                key={mode}
                 type="button"
-                onClick={() => setPaymentMode(mode)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                  paymentMode === mode
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-white text-gray-600 border-gray-300 hover:border-blue-400'
-                }`}
+                onClick={() => {
+                  setUseManualClient(!useManualClient);
+                  setSelectedClient(null);
+                  setClientNameOverride('');
+                  setClientEmail('');
+                  setSendEmail(false);
+                }}
+                className="de-link"
               >
-                {MODE_LABELS[mode]}
+                {useManualClient ? 'Pick from client list' : 'Enter manually'}
               </button>
-            ))}
-          </div>
+            </div>
 
-          {(paymentMode === 'bank' || paymentMode === 'upi' || paymentMode === 'cheque' || paymentMode === 'razorpay' || paymentMode === 'card') && (
+            {useManualClient ? (
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Client Name</label>
+                <Input
+                  aria-label="Client name"
+                  value={clientNameOverride}
+                  onChange={e => setClientNameOverride(e.target.value)}
+                  placeholder="Client / company name"
+                />
+              </div>
+            ) : (
+              <ClientSelector
+                clients={clients}
+                selected={selectedClient}
+                onSelect={handleClientSelect}
+                onClear={() => {
+                  setSelectedClient(null);
+                  setClientEmail('');
+                  setSendEmail(false);
+                }}
+                onCreateClient={createClient}
+              />
+            )}
+
+            {/* Email field */}
             <div className="mt-3">
               <label className="block text-xs font-medium text-gray-600 mb-1">
-                {paymentMode === 'cheque' ? 'Cheque Number' :
-                 paymentMode === 'upi' ? 'UPI Transaction ID' :
-                 paymentMode === 'razorpay' ? 'Razorpay Order ID' :
-                 'Reference / Transaction ID'}
-                {' '}<span className="text-gray-400">(optional)</span>
+                <span className="flex items-center gap-1.5">
+                  <Mail size={12} className="text-gray-400" />
+                  Client Email <span className="text-gray-400 font-normal">(for receipt delivery)</span>
+                </span>
               </label>
-              <Input
-                value={paymentReference}
-                onChange={e => setPaymentReference(e.target.value)}
-                placeholder={
-                  paymentMode === 'cheque' ? 'e.g. 001234' :
-                  paymentMode === 'upi' ? 'e.g. 4567890123456789' :
-                  'Transaction reference number'
-                }
+              <input
+                type="email"
+                aria-label="Client email"
+                value={clientEmail}
+                onChange={e => {
+                  setClientEmail(e.target.value);
+                  setSendEmail(false);
+                }}
+                placeholder="client@example.com"
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
-          )}
-        </Card>
 
+            {/* Send email checkbox — only show if email is entered and not editing */}
+            {clientEmail.trim() && !isEditing && (
+              <label className="flex items-center gap-2.5 mt-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={sendEmail}
+                  onChange={e => setSendEmail(e.target.checked)}
+                  className="w-4 h-4 rounded accent-emerald-700"
+                />
+                <span className="text-sm text-gray-700">Send receipt to client by email after saving</span>
+              </label>
+            )}
+          </Card>
+          <Card className="de-card">
+            <label htmlFor="receipt-payment-towards" className="block text-sm font-semibold text-gray-700 mb-3">
+              Payment Towards <span className="font-normal text-gray-400">(optional)</span>
+            </label>
+            <select
+              id="receipt-payment-towards"
+              value={towards}
+              onChange={e => setTowards(e.target.value)}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Select payment stage</option>
+              {towards && !PAYMENT_STAGES.some(stage => stage.toLowerCase() === towards.toLowerCase()) && (
+                <option value={towards}>{towards}</option>
+              )}
+              {PAYMENT_STAGES.map(stage => (
+                <option key={stage} value={stage.toLowerCase() === towards.toLowerCase() ? towards : stage}>
+                  {stage}
+                </option>
+              ))}
+            </select>
+
+            <label className="mt-4 block mb-1" htmlFor="receipt-notes">
+              Notes
+            </label>
+            <textarea
+              id="receipt-notes"
+              rows={3}
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              placeholder="Additional notes…"
+            />
+          </Card>
+        </div>
+        <aside className="de-review">
+          <div className="de-hero">
+            <label htmlFor="receipt-amount">Amount received</label>
+            <div className="de-money">
+              <span>₹</span>
+              <input
+                id="receipt-amount"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
+              />
+            </div>
+            {Number(amount) > 0 && Number.isFinite(Number(amount)) && (
+              <small>{amountToWords(Number(amount))}</small>
+            )}
           </div>
-        </div>
+          <div className="de-inner">
+            {linkedProjectId && installments.length > 0 && (
+              <div className="mb-3">
+                <label className="block text-xs font-medium text-gray-600 mb-1">Payment installment</label>
+                <select
+                  aria-label="Payment installment"
+                  value={linkedScheduleItemId || ''}
+                  onChange={event => {
+                    const installmentId = event.target.value || null;
+                    setLinkedScheduleItemId(installmentId);
+                    const installment = installments.find(item => item.id === installmentId);
+                    if (installment) {
+                      setAmount(String(installment.remaining));
+                      setTowards(installment.label);
+                    }
+                  }}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">General project balance</option>
+                  {installments.map(item => (
+                    <option key={item.id} value={item.id} disabled={item.remaining <= 0}>
+                      {item.installment_number}. {item.label} — {formatCurrency(item.remaining)} remaining
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-        {/* ── Action Buttons ── */}
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
-          <Button variant="secondary" onClick={() => navigate(linkedProjectId ? `/projects/${linkedProjectId}` : '/receipts')} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving
-              ? (sendEmail && clientEmail.trim() ? 'Saving & Sending…' : 'Saving…')
-              : isEditing ? 'Update Receipt' : linkedProjectId ? 'Record Payment & Create Receipt' : 'Create Receipt'}
-          </Button>
-        </div>
+            <h2>Payment mode</h2>
+            <div className="de-modes" role="group" aria-label="Payment mode">
+              {PAYMENT_MODES.map(mode => (
+                <button
+                  type="button"
+                  key={mode}
+                  aria-pressed={paymentMode === mode}
+                  onClick={() => setPaymentMode(mode)}
+                >
+                  {MODE_LABELS[mode]}
+                </button>
+              ))}
+            </div>
+            {(paymentMode === 'bank' ||
+              paymentMode === 'upi' ||
+              paymentMode === 'cheque' ||
+              paymentMode === 'razorpay' ||
+              paymentMode === 'card') && (
+              <div className="mt-3">
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  {paymentMode === 'cheque'
+                    ? 'Cheque Number'
+                    : paymentMode === 'upi'
+                      ? 'UPI Transaction ID'
+                      : paymentMode === 'razorpay'
+                        ? 'Razorpay Order ID'
+                        : 'Reference / Transaction ID'}{' '}
+                  <span className="text-gray-400">(optional)</span>
+                </label>
+                <Input
+                  aria-label="Payment reference"
+                  value={paymentReference}
+                  onChange={e => setPaymentReference(e.target.value)}
+                  placeholder={
+                    paymentMode === 'cheque'
+                      ? 'e.g. 001234'
+                      : paymentMode === 'upi'
+                        ? 'e.g. 4567890123456789'
+                        : 'Transaction reference number'
+                  }
+                />
+              </div>
+            )}
 
+            <div className="de-recap">
+              <div>
+                <span>Received from</span>
+                <b>{(useManualClient ? clientNameOverride : selectedClient?.name) || '—'}</b>
+              </div>
+              <div>
+                <span>Delivery</span>
+                <b>{sendEmail && clientEmail.trim() && !isEditing ? clientEmail : 'PDF only'}</b>
+              </div>
+            </div>
+            {error && (
+              <p role="alert" className="de-alert">
+                {error}
+              </p>
+            )}
+            <div className="de-buttons">
+              <Button
+                variant="outline"
+                onClick={() => navigate(linkedProjectId ? `/projects/${linkedProjectId}` : '/receipts')}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button onClick={handleSave} disabled={saving}>
+                {saving
+                  ? sendEmail && clientEmail.trim()
+                    ? 'Saving & Sending…'
+                    : 'Saving…'
+                  : isEditing
+                    ? 'Update Receipt'
+                    : sendEmail && clientEmail.trim()
+                      ? linkedProjectId
+                        ? 'Record payment & email receipt'
+                        : 'Create & email receipt'
+                      : linkedProjectId
+                        ? 'Record Payment & Create Receipt'
+                        : 'Create Receipt'}
+              </Button>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );

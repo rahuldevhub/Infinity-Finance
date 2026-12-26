@@ -131,7 +131,7 @@ export function FinancialSnapshot({ data }: { data: DashboardFinancialData }) {
             {[
               ['Cash balance', snapshot.currentCash, 'text-cyan-300', 'Current ledger'],
               ['Cash out', snapshot.cashOut, 'text-red-300', 'This month'],
-              ['Receivables', data.receivables.totalOutstanding, 'text-amber-300', data.receivables.totalOutstanding.value === 0 ? 'All clear' : 'Outstanding'],
+              ['Unpaid invoices', data.receivables.totalOutstanding, 'text-amber-300', data.receivables.totalOutstanding.value === 0 ? 'All clear' : 'Outstanding'],
             ].map(([label, value, color, note]) => <div key={label as string} className="min-w-0 rounded-xl px-2 py-2 transition-colors duration-200 hover:bg-white/[0.055] sm:px-3"><p className="truncate text-[11px] text-slate-400 sm:text-sm">{label as string}</p><p className={`mt-1 text-sm font-semibold tabular-nums sm:text-lg ${(value as DashboardMetric).value == null ? 'text-slate-500' : color as string}`}>{metricText(value as DashboardMetric)}</p><p className="mt-1 hidden text-[11px] text-slate-500 sm:block">{note as string}</p></div>)}
           </div>
         </div>
@@ -150,13 +150,14 @@ export function BusinessSnapshot({ data }: { data: DashboardFinancialData }) {
     { label: 'Revenue', metric: data.financialSnapshot.revenue, href: '/invoices', tone: 'bg-blue-500' },
     { label: 'Expenses', metric: data.financialSnapshot.operatingExpenses, href: '/expenses', tone: 'bg-red-500' },
     { label: 'Operating result', metric: data.financialSnapshot.operatingResult, href: '/cash-flow-analysis', tone: data.financialSnapshot.operatingResult.value != null && data.financialSnapshot.operatingResult.value < 0 ? 'bg-red-500' : 'bg-emerald-500' },
-    { label: 'Receivables', metric: data.receivables.totalOutstanding, href: '/invoices', tone: 'bg-amber-500', note: data.receivables.overdueCount ? `${data.receivables.overdueCount} overdue` : 'Nothing overdue' },
+    { label: 'Unpaid invoices', metric: data.receivables.totalOutstanding, href: '/receivables', tone: 'bg-amber-500', note: data.receivables.overdueCount ? `${data.receivables.overdueCount} overdue` : 'Nothing overdue' },
   ];
   return <section aria-label="Business snapshot" className="rounded-2xl border border-slate-200/70 bg-white px-3 py-3 shadow-[0_8px_26px_rgba(15,23,42,.045)]"><div className="grid grid-cols-2 gap-1 sm:grid-cols-4">{items.map((item) => <Link key={item.label} to={item.href} title={item.metric.definition} className="group relative min-w-0 rounded-xl px-3 py-2 outline-none transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-700"><div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${item.tone}`} /><p className="text-sm text-gray-500">{item.label}</p><ArrowRight size={13} className="ml-auto -translate-x-1 text-slate-400 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" /></div><p className="mt-1 truncate text-xl font-bold tabular-nums tracking-tight text-gray-950 transition-colors group-hover:text-slate-700">{metricText(item.metric)}</p><p className="mt-1 text-xs text-gray-500">{item.note || (item.metric.state === 'empty' ? 'No activity this month' : 'Open details')}</p></Link>)}</div></section>;
 }
 
 function attentionRoute(item: DashboardAttentionItem): string {
-  if (item.type === 'receivables' || item.type === 'data-quality') return '/invoices';
+  if (item.type === 'receivables') return '/receivables';
+  if (item.type === 'data-quality') return '/invoices';
   if (item.type === 'gst') return '/gst-summary';
   return '/cash-flow';
 }
@@ -219,14 +220,14 @@ export function WorkingCapital({ data }: { data: DashboardFinancialData }) {
   return (
     <section aria-labelledby="working-capital-title" className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_10px_32px_rgba(15,23,42,.05)] sm:p-6">
       <div className="mb-5 flex items-end justify-between">
-        <div><h2 id="working-capital-title" className="text-lg font-bold text-gray-950">Working capital</h2><p className="mt-1 text-sm text-gray-500">What customers owe and what is due next</p></div>
-        <Link to="/invoices" className="hidden items-center gap-1 text-sm font-semibold text-slate-700 hover:text-slate-950 sm:flex">View all receivables <ArrowRight size={14} /></Link>
+        <div><h2 id="working-capital-title" className="text-lg font-bold text-gray-950">Working capital</h2><p className="mt-1 text-sm text-gray-500">Invoice balances and upcoming due dates</p></div>
+        <Link to="/receivables" className="hidden items-center gap-1 text-sm font-semibold text-slate-700 hover:text-slate-950 sm:flex">View all receivables <ArrowRight size={14} /></Link>
       </div>
       <div>
         <div>
-          <p className="text-sm text-gray-600">Outstanding receivables</p>
+          <p className="text-sm text-gray-600">Outstanding invoices</p>
           <p className="mt-1 text-3xl font-bold tracking-tight text-gray-950">{metricText(receivables.totalOutstanding)}</p>
-          {receivables.totalOutstanding.state === 'empty' && <p className="mt-1 text-sm text-emerald-700">No outstanding balance</p>}
+          {receivables.totalOutstanding.state === 'empty' && <p className="mt-1 text-sm text-emerald-700">No unpaid invoices</p>}
           <div className="mt-5 flex flex-wrap gap-x-8 gap-y-3">
             <div><p className="text-sm text-gray-500">Overdue</p><p className="mt-1 text-lg font-semibold text-red-700">{metricText(receivables.overdueAmount)}</p></div>
             <div><p className="text-sm text-gray-500">Due within 30 days</p><p className="mt-1 text-lg font-semibold text-amber-700">{metricText(receivables.dueSoonAmount)}</p></div>
@@ -253,7 +254,7 @@ export function WorkingCapital({ data }: { data: DashboardFinancialData }) {
               ))}
             </div>
           ) : <p className="mt-5 text-sm text-gray-500">No actionable receivables for this entity.</p>}
-          <Link to="/invoices" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-slate-700 hover:text-slate-950 sm:hidden">View all receivables <ArrowRight size={14} /></Link>
+          <Link to="/receivables" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-slate-700 hover:text-slate-950 sm:hidden">View all receivables <ArrowRight size={14} /></Link>
         </div>
         <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50/80 p-4">
           <div className="flex items-start justify-between gap-4">

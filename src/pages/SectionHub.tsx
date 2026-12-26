@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import {
   ChevronRight, Users, ClipboardList, FileCheck, FileText,
-  BadgeCheck, Receipt, Wallet, BarChart2, FileCog, ChartNoAxesCombined,
+  BadgeCheck, Receipt, Wallet, BarChart2, FileCog, ChartNoAxesCombined, HandCoins,
 } from 'lucide-react';
 import { TopBar } from '../components/layout/TopBar';
 
@@ -31,6 +31,7 @@ const CONFIG: Record<SectionId, { title: string; subtitle: string; items: HubIte
     subtitle: 'Expenses & cash flow',
     items: [
       { to: '/expenses', icon: Receipt, label: 'Expenses', desc: 'Spending & ITC' },
+      { to: '/receivables', icon: HandCoins, label: 'Receivables', desc: 'Balances, instalments and follow-ups' },
       { to: '/cash-flow', icon: Wallet, label: 'Cash Flow', desc: 'Money in & out' },
       { to: '/cash-flow-analysis', icon: ChartNoAxesCombined, label: 'Cash Flow Analysis', desc: 'Trends, patterns & insights' },
     ],

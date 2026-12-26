@@ -11,7 +11,7 @@ type SectionId = 'sales' | 'finance' | 'gst';
 
 const SECTION_ROUTES: Record<SectionId, string[]> = {
   sales: ['/clients', '/quotations', '/proforma', '/invoices', '/receipts'],
-  finance: ['/expenses', '/cash-flow', '/cash-flow-analysis'],
+  finance: ['/expenses', '/receivables', '/cash-flow', '/cash-flow-analysis'],
   gst: ['/gst-summary', '/gst-filing'],
 };
 

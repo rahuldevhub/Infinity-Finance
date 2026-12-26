@@ -2,6 +2,7 @@ export const BUSINESS = {
   legalName: 'Infinity Enterprises',
   gstin: '33FFZPR7059H1ZI',
   address: '5/995/10, Ganapathi Garden, Alampalayam',
+  gstAddress: '5/995/10, Ganapathi Garden, Alampalaiyam',
   city: 'Namakkal',
   state: 'Tamil Nadu',
   pincode: '638008',

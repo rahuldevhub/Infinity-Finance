@@ -53,7 +53,7 @@ export function ClientSelector({ clients, selected, onSelect, onClear, onCreateC
           {selected.gstin && <p className="text-xs text-gray-500">GSTIN: {selected.gstin}</p>}
           <p className="text-xs text-gray-500">{selected.state}</p>
         </div>
-        <button onClick={onClear} className="p-1 rounded hover:bg-gray-200 text-gray-400">
+        <button type="button" aria-label="Clear client" onClick={onClear} className="p-1 rounded hover:bg-gray-200 text-gray-400">
           <X size={16} />
         </button>
       </div>
@@ -68,6 +68,11 @@ export function ClientSelector({ clients, selected, onSelect, onClear, onCreateC
           value={search}
           onChange={e => { setSearch(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
+          aria-label="Search saved clients"
+          onKeyDown={e => {
+            if (e.key === 'Enter') { e.preventDefault(); setOpen(true); }
+            if (e.key === 'Escape') setOpen(false);
+          }}
           placeholder="Search client by name or GSTIN..."
           className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
@@ -76,20 +81,20 @@ export function ClientSelector({ clients, selected, onSelect, onClear, onCreateC
       {open && (
         <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
           {filtered.length > 0 ? filtered.map(client => (
-            <div
+            <button type="button"
               key={client.id}
-              className="px-4 py-3 hover:bg-gray-50 cursor-pointer"
+              className="block w-full text-left px-4 py-3 hover:bg-gray-50 cursor-pointer"
               onClick={() => { onSelect(client); setOpen(false); setSearch(''); }}
             >
               <p className="text-sm font-medium text-gray-900">{client.name}</p>
               {client.gstin && <p className="text-xs text-gray-500">{client.gstin}</p>}
               <p className="text-xs text-gray-400">{client.state}</p>
-            </div>
+            </button>
           )) : (
             <div className="px-4 py-3 text-sm text-gray-500">No clients found</div>
           )}
           <div className="border-t border-gray-100 px-4 py-2">
-            <button
+            <button type="button"
               onClick={() => setShowForm(v => !v)}
               className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 font-medium"
             >
@@ -130,7 +135,7 @@ export function ClientSelector({ clients, selected, onSelect, onClear, onCreateC
               </select>
               <Input placeholder="Email (optional)" type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
               <Input placeholder="Phone (optional)" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
-              <Button size="sm" onClick={handleCreate} loading={saving} className="w-full">
+              <Button type="button" size="sm" onClick={handleCreate} loading={saving} className="w-full">
                 Save Client
               </Button>
             </div>

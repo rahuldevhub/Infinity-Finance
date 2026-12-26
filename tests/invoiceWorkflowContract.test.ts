@@ -6,10 +6,12 @@ import test from 'node:test';
 const createInvoice = readFileSync(resolve(process.cwd(), 'src/pages/CreateInvoice.tsx'), 'utf8');
 const useInvoices = readFileSync(resolve(process.cwd(), 'src/hooks/useInvoices.ts'), 'utf8');
 
-test('new final invoices omit due-date input and persist no due date', () => {
-  assert.doesNotMatch(createInvoice, /Due Date/);
-  assert.doesNotMatch(createInvoice, /type="date"[^>]*due/i);
-  assert.match(createInvoice, /due_date:\s*null/g);
+test('paid final invoices stay undated and pending invoices support optional due dates', () => {
+  assert.match(createInvoice, /!prefillProjectId && urlParams.get\('payment'\) === 'pending'/);
+  assert.match(createInvoice, /setDueDate\(invoice.due_date/);
+  assert.match(createInvoice, /pending \|\| isEditing.*Due date/);
+  assert.equal(createInvoice.split('due_date: (isEditing || pending) && dueDate ? dueDate : null').length, 3);
+  assert.equal(createInvoice.split("payment_status: 'pending'").length, 3);
 });
 
 test('final invoice form keeps manual bill-to and optional saved-client reuse', () => {

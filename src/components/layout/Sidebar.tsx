@@ -5,7 +5,7 @@ import {
   LayoutDashboard, FileText, Receipt, BarChart2,
   FileCog, Users, Settings, LogOut, Building2,
   Wallet, ClipboardList, FileCheck, BadgeCheck,
-  ChevronsUpDown, Check, ChartNoAxesCombined,
+  ChevronsUpDown, Check, ChartNoAxesCombined, HandCoins,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
@@ -39,6 +39,7 @@ const navSections: NavSection[] = [
     label: 'FINANCE',
     items: [
       { to: '/expenses', icon: Receipt, label: 'Expenses' },
+      { to: '/receivables', icon: HandCoins, label: 'Receivables' },
       { to: '/cash-flow', icon: Wallet, label: 'Cash Flow' },
       { to: '/cash-flow-analysis', icon: ChartNoAxesCombined, label: 'Cash Flow Analysis' },
     ],

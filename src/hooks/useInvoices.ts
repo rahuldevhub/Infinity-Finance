@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Invoice } from '../types';
 import { calculateInvoiceSettlement } from '../domain/invoiceCalculations';
@@ -66,8 +66,11 @@ export function useInvoices(filters?: InvoiceFilters) {
   const subBrand = filters?.sub_brand;
   const paymentStatus = filters?.payment_status;
 
+  const request = useRef(0);
   const fetchInvoices = useCallback(async () => {
     if (!enabled) { setLoading(false); return; }
+    const current = ++request.current;
+    setError(null);
     setLoading(true);
     try {
       let query = supabase
@@ -107,18 +110,21 @@ export function useInvoices(filters?: InvoiceFilters) {
         }
       }
 
+      if (current !== request.current) return;
       setInvoices(rows.map((invoice) => {
         const receipts = receiptRows.filter((receipt) =>
           receipt.invoice_id === invoice.id
           || (Boolean(invoice.project_id) && receipt.project_id === invoice.project_id),
         );
         const settlement = calculateInvoiceSettlement(Number(invoice.total_amount || 0), receipts);
-        return { ...invoice, advance_received: settlement.advanceReceived, balance_due: settlement.balanceDue };
+        const payment_status = invoice.payment_status !== 'paid' && settlement.advanceReceived > 0
+          ? settlement.paymentStatus : invoice.payment_status;
+        return { ...invoice, payment_status, advance_received: settlement.advanceReceived, balance_due: settlement.balanceDue };
       }));
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to load invoices');
+      if (current === request.current) setError(e instanceof Error ? e.message : 'Failed to load invoices');
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   }, [end, paymentStatus, start, subBrand, enabled]);
 

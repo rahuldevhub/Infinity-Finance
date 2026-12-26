@@ -2,7 +2,7 @@ import {
   Circle, Document, Image, Line, Page, Path, Rect, StyleSheet, Svg, Text, View,
 } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
-import type { Invoice, BusinessSettings } from '../../types';
+import { BUSINESS_STATE_CODE, INDIAN_STATES, type Invoice, type BusinessSettings } from '../../types';
 import { registerPDFFonts } from '../../utils/pdfFonts';
 import { getLogo, PLACEHOLDER_LOGOS } from '../../utils/logos';
 import { BUSINESS, getBrandDetails } from '../../constants/businessDetails';
@@ -27,6 +27,13 @@ function longDate(value?: string | null): string {
   if (!value) return '-';
   const date = new Date(`${value}T00:00:00`);
   return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+}
+
+function stateWithCode(state: string, code?: string): string {
+  const name = state.trim();
+  if (!name || /\(\d{2}\)$/.test(name)) return name || '-';
+  const stateCode = code || INDIAN_STATES.find(s => s.name.toLowerCase() === name.toLowerCase())?.code;
+  return stateCode ? `${name} (${stateCode})` : name;
 }
 
 function money(value: number): string {
@@ -102,8 +109,9 @@ const styles = StyleSheet.create({
   supplyBar: { marginHorizontal: PAD, marginTop: 11, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: SOFT, borderRadius: 7, flexDirection: 'row' },
   supplyBarCompact: { marginTop: 8, paddingVertical: 6 },
   supplyCell: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  supplyCellRight: { flex: 1, flexDirection: 'row', alignItems: 'center', borderLeftWidth: 1, borderLeftColor: BORDER, paddingLeft: 16 },
-  supplyLabel: { color: TEXT, fontSize: 8.5 },
+  supplyCellRight: { flex: 1, flexDirection: 'row', alignItems: 'center', borderLeftWidth: 1, borderLeftColor: BORDER, paddingLeft: 10 },
+  reverseChargeCell: { width: 137, justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: BORDER, paddingLeft: 12 },
+  supplyLabel: { color: TEXT, fontSize: 8.5, flexShrink: 1 },
   supplyValue: { fontWeight: 700 },
   table: { marginHorizontal: PAD, marginTop: 14, borderWidth: 0.7, borderColor: BORDER, borderRadius: 7, overflow: 'hidden' },
   tableCompact: { marginTop: 9 },
@@ -203,18 +211,21 @@ export function InvoicePDF({ invoice }: InvoicePDFProps) {
 
         <View style={styles.clientRow}>
           <View style={[styles.card, styles.cardLeft, compact ? styles.cardCompact : {}]}><View style={styles.cardHeader}><View style={styles.iconTile}><LineIcon name="building" size={16} /></View><View style={styles.cardBody}>
-            <Text style={styles.overline}>BILLED BY</Text><Text style={styles.clientName}>{BUSINESS.legalName}</Text>{!isInfinity && <Text style={styles.unitText}>(Unit of {brand.brandName})</Text>}
-            <Text style={styles.address}>{BUSINESS.address},</Text><Text style={styles.address}>{BUSINESS.city}, {BUSINESS.state} - {BUSINESS.pincode}</Text><Text style={styles.gstin}>GSTIN: {BUSINESS.gstin}</Text><Text style={styles.clientContact}>{[brand.email, brand.phone].filter(Boolean).join('  |  ')}</Text>
+            <Text style={styles.overline}>BILLED BY</Text><Text style={styles.clientName}>{brand.brandName}</Text>{!isInfinity && <Text style={styles.unitText}>(A unit of {BUSINESS.legalName})</Text>}
+            <Text style={styles.address}>{BUSINESS.gstAddress},</Text><Text style={styles.address}>{BUSINESS.city}, {stateWithCode(BUSINESS.state, BUSINESS_STATE_CODE)} - {BUSINESS.pincode}</Text><Text style={styles.gstin}>GSTIN: {BUSINESS.gstin}</Text><Text style={styles.clientContact}>{[brand.email, brand.phone].filter(Boolean).join('  |  ')}</Text>
           </View></View></View>
           <View style={[styles.card, compact ? styles.cardCompact : {}]}><View style={styles.cardHeader}><View style={styles.iconTile}><LineIcon name="user" size={16} /></View><View style={styles.cardBody}>
             <Text style={styles.overline}>BILLED TO</Text><Text style={styles.clientName}>{billTo.name || '-'}</Text>
-            {billTo.address ? <Text style={styles.address}>{billTo.address}</Text> : null}{billTo.state ? <Text style={styles.address}>{billTo.state}</Text> : null}{billTo.gstin ? <Text style={styles.gstin}>GSTIN: {billTo.gstin}</Text> : null}{billTo.email ? <Text style={styles.clientContact}>Email: {billTo.email}</Text> : null}{billTo.phone ? <Text style={styles.clientContact}>Phone: {billTo.phone}</Text> : null}
+            {billTo.address ? <Text style={styles.address}>{billTo.address}</Text> : null}{billTo.state ? <Text style={styles.address}>{stateWithCode(billTo.state)}</Text> : null}{billTo.gstin ? <Text style={styles.gstin}>GSTIN: {billTo.gstin}</Text> : null}{billTo.email ? <Text style={styles.clientContact}>Email: {billTo.email}</Text> : null}{billTo.phone ? <Text style={styles.clientContact}>Phone: {billTo.phone}</Text> : null}
           </View></View></View>
         </View>
 
         <View style={[styles.supplyBar, compact ? styles.supplyBarCompact : {}]}>
-          <View style={styles.supplyCell}><View style={styles.iconTile}><LineIcon name="pin" size={15} /></View><Text style={styles.supplyLabel}>Place of Supply: <Text style={styles.supplyValue}>{invoice.place_of_supply || '-'}</Text></Text></View>
+          <View style={styles.supplyCell}><View style={styles.iconTile}><LineIcon name="pin" size={15} /></View><Text style={[styles.supplyLabel, { width: 137 }]}>Place of Supply: <Text style={styles.supplyValue}>{stateWithCode(invoice.place_of_supply || '', invoice.place_of_supply_code)}</Text></Text></View>
           <View style={styles.supplyCellRight}><View style={styles.iconTile}><LineIcon name="layers" size={15} /></View><Text style={styles.supplyLabel}>Tax Type: <Text style={styles.supplyValue}>{invoice.is_igst ? 'IGST (Inter-State)' : 'CGST + SGST (Intra-State)'}</Text></Text></View>
+          <View style={styles.reverseChargeCell}>
+            <Text style={styles.supplyLabel}>Reverse Charge Applicable: <Text style={styles.supplyValue}>No</Text></Text>
+          </View>
         </View>
 
         <View style={[styles.table, compact ? styles.tableCompact : {}]}>
@@ -237,11 +248,11 @@ export function InvoicePDF({ invoice }: InvoicePDFProps) {
         </View>
 
         <View style={[styles.notes, compact ? styles.notesCompact : {}]} wrap={false}><View style={styles.iconTile}><LineIcon name="notes" size={16} /></View><View style={styles.notesBody}>
-          <Text style={styles.notesTitle}>NOTES</Text>{invoice.notes ? <Text style={styles.noteLine}>•  {invoice.notes}</Text> : null}<Text style={styles.noteLine}>•  This is a computer-generated invoice and does not require a physical signature.</Text><Text style={styles.noteLine}>•  Subject to jurisdiction of Namakkal courts.</Text>{brand.email && <Text style={styles.noteLine}>•  For any queries: {brand.email}</Text>}
+          <Text style={styles.notesTitle}>NOTES</Text>{invoice.notes ? <Text style={styles.noteLine}>•  {invoice.notes}</Text> : null}<Text style={styles.noteLine}>•  This is a computer-generated invoice and does not require a physical signature.</Text><Text style={styles.noteLine}>•  Disputes shall be governed by the dispute resolution provisions of the applicable agreement.</Text>{brand.email && <Text style={styles.noteLine}>•  For any queries: {brand.email}</Text>}
         </View></View>
 
         <View style={styles.footer} fixed><View style={styles.footerBody}>
-          {brand.website && <View style={styles.footerItem}><View style={styles.contactIcon}><LineIcon name="globe" size={11} /></View><Text style={styles.footerText}>{brand.website}</Text></View>}<View style={styles.footerItem}><View style={styles.contactIcon}><LineIcon name="pin" size={11} /></View><Text style={styles.footerText}>{BUSINESS.address}, {BUSINESS.city} - {BUSINESS.pincode}</Text></View>{brand.email && <View style={styles.footerItem}><View style={styles.contactIcon}><LineIcon name="mail" size={11} /></View><Text style={styles.footerText}>{brand.email}</Text></View>}{brand.phone && <View style={styles.footerItem}><View style={styles.contactIcon}><LineIcon name="phone" size={11} /></View><Text style={styles.footerText}>{brand.phone}</Text></View>}
+          {brand.website && <View style={styles.footerItem}><View style={styles.contactIcon}><LineIcon name="globe" size={11} /></View><Text style={styles.footerText}>{brand.website}</Text></View>}<View style={styles.footerItem}><View style={styles.contactIcon}><LineIcon name="pin" size={11} /></View><Text style={styles.footerText}>{BUSINESS.gstAddress}, {BUSINESS.city} - {BUSINESS.pincode}</Text></View>{brand.email && <View style={styles.footerItem}><View style={styles.contactIcon}><LineIcon name="mail" size={11} /></View><Text style={styles.footerText}>{brand.email}</Text></View>}{brand.phone && <View style={styles.footerItem}><View style={styles.contactIcon}><LineIcon name="phone" size={11} /></View><Text style={styles.footerText}>{brand.phone}</Text></View>}
         </View><View style={styles.footerStripe} /><View style={styles.footerRed} /></View>
       </Page>
     </Document>

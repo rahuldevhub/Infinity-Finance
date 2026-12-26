@@ -195,3 +195,40 @@ test('comparison changes retain financial direction semantics', () => {
   assert.equal(analysis.outflowChange, 50);
   assert.equal(analysis.expenseCategories[0].change, 50);
 });
+
+import {cashReview} from '../src/domain/cashReview.js';
+
+test('client coverage separates capital, personal activity, investments and ambiguous costs',()=>{
+ const day='2026-06-01';
+ const rows=[
+ transaction('1',day,'in','Client Payment','Order',200),
+ transaction('2',day,'in','Personal Transfer In','Owner',50),
+ transaction('3',day,'out','Printer','Print',80),
+ transaction('4',day,'out','Travel','Trip',20,'Personal'),
+ transaction('5',day,'out','Investment','Investment',30),
+ transaction('6',day,'out','Other Expense','Misc',40),
+ transaction('7',day,'out','Personal Withdrawal','Draw',10)];
+ const r=cashReview(rows,0,{start:day,end:day});
+ assert.equal(r.clients,200);
+ assert.equal(r.business,80);
+ assert.equal(r.sum('personal'),30);
+ assert.equal(r.sum('otherOut'),40);
+ assert.equal(r.sum('investment'),30);
+ assert.equal(r.actual.closing,70);
+ assert.equal(r.simulate(100).closing,-130);
+ assert.equal(r.actual.closing,70);
+});
+
+test('cash review nets same-day activity and counts calendar days between transactions',()=>{
+ const r=cashReview([
+ transaction('1','2026-05-06','in','Client Payment','Order',100),
+ transaction('2','2026-05-03','out','Salary','Pay',60),
+ transaction('3','2026-05-03','in','Other Income','Interest',20),
+ ],10,{start:'2026-05-01',end:'2026-05-08'});
+ assert.equal(r.actual.low,-30);
+ assert.equal(r.actual.lowDate,'2026-05-03');
+ assert.equal(r.actual.negativeDays,3);
+ assert.equal(r.simulate(80).negativeDays,6);
+ assert.equal(r.simulate(80).closing,-10);
+ assert.equal(r.length,8);
+});

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { CashTransaction } from './useCashFlow';
 import type { CashFlowDateRange } from '../domain/cashFlowAnalysis';
@@ -36,7 +36,9 @@ export function useCashFlowAnalysis(
     error: false,
   });
 
+  const latestRequest = useRef({ sequence: 0 });
   const fetchAnalysis = useCallback(async () => {
+    const request = ++latestRequest.current.sequence;
     setState((current) => ({ ...current, loading: true, error: false }));
     const queryStart = earlierDate(rangeStart, comparisonStart);
     const queryEnd = comparisonEnd && comparisonEnd > rangeEnd ? comparisonEnd : rangeEnd;
@@ -55,6 +57,7 @@ export function useCashFlowAnalysis(
         .lt('date', rangeStart),
     ]);
 
+    if (request !== latestRequest.current.sequence) return;
     if (transactionResult.error || openingResult.error) {
       const queryError = transactionResult.error ?? openingResult.error;
       console.error(`Unable to load cash flow analysis: ${queryError?.message ?? 'Unknown query error'}${queryError?.code ? ` (${queryError.code})` : ''}`);
@@ -87,8 +90,12 @@ export function useCashFlowAnalysis(
   }, [company, comparisonEnd, comparisonStart, rangeEnd, rangeStart]);
 
   useEffect(() => {
+    const requests = latestRequest.current;
     const timer = window.setTimeout(() => { void fetchAnalysis(); }, 0);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      requests.sequence++;
+    };
   }, [fetchAnalysis]);
 
   return { ...state, refetch: fetchAnalysis };

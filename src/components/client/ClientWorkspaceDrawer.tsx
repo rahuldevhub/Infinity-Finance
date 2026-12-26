@@ -102,12 +102,14 @@ function documentMeta(type: DrawerDocument['type']) {
 export function ClientWorkspaceDrawer({
   client,
   workspaceId,
+  outstandingMinor,
   onClose,
   onEdit,
   onDeleted,
 }: {
   client: Client | null;
   workspaceId: string;
+  outstandingMinor?: number;
   onClose: () => void;
   onEdit: (client: Client) => void;
   onDeleted: () => Promise<void> | void;
@@ -183,11 +185,6 @@ export function ClientWorkspaceDrawer({
   }, { all: 0, invoice: 0, receipt: 0, quotation: 0, proforma: 0 }), [documents]);
 
   const totalReceipts = visible.receipts.filter((row) => !row.is_void).reduce((sum, row) => sum + Number(row.amount_received || 0), 0);
-  const outstanding = visible.invoices.reduce((sum, invoice) => {
-    if (invoice.payment_status === 'paid') return sum;
-    const received = visible.receipts.filter((receipt) => !receipt.is_void && receipt.invoice_id === invoice.id).reduce((value, receipt) => value + Number(receipt.amount_received || 0), 0);
-    return sum + Math.max(0, Number(invoice.total_amount || 0) - received);
-  }, 0);
   const filteredDocuments = activeTab === 'all' ? documents : documents.filter((item) => item.type === activeTab);
   const financialBlockers = [
     { label: 'Invoices', count: visible.invoices.length },
@@ -332,7 +329,7 @@ export function ClientWorkspaceDrawer({
               ['Projects', visible.projects.length.toString()],
               ['Invoices', visible.invoices.length.toString()],
               ['Receipts', formatCurrency(totalReceipts)],
-              ['Outstanding', formatCurrency(outstanding)],
+              ['Outstanding', outstandingMinor == null ? '—' : formatCurrency(outstandingMinor / 100)],
             ].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 truncate text-sm font-bold text-slate-900" title={value}>{value}</p></div>)}
           </section>
 

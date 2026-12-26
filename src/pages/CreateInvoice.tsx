@@ -1,3 +1,4 @@
+import './DocumentEditor.css';
 import { PageSkeleton } from '../components/ui/PageSkeleton';
 /* eslint-disable @typescript-eslint/no-explicit-any -- Existing form integrates polymorphic Supabase document payloads. */
 import { useState, useEffect } from 'react';
@@ -71,6 +72,8 @@ export function CreateInvoice() {
 
   const [invoiceType, setInvoiceType] = useState<'gst' | 'non_gst'>(initialType);
   const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [pending, setPending] = useState(!prefillProjectId && urlParams.get('payment') === 'pending');
+  const [dueDate, setDueDate] = useState('');
   const [invoiceDate, setInvoiceDate] = useState(toLocalDateString());
   const [subBrand, setSubBrand] = useState('Ritera Publishing');
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
@@ -174,6 +177,7 @@ export function CreateInvoice() {
         setLinkedProjectId(invoice.project_id || null);
         setInvoiceNumber(invoice.invoice_number);
         setInvoiceDate(invoice.invoice_date);
+        setDueDate(invoice.due_date || '');
         setSubBrand(invoice.sub_brand || 'Ritera Publishing');
         setPlaceOfSupplyCode(invoice.place_of_supply_code || '33');
         setBillTo({
@@ -292,7 +296,7 @@ export function CreateInvoice() {
         const payload = {
           invoice_number: invoiceNumber,
           invoice_date: invoiceDate,
-          due_date: null,
+          due_date: (isEditing || pending) && dueDate ? dueDate : null,
           client_id: selectedClient?.id || null,
           client_name_override: billTo.name.trim(),
           client_gstin_override: billTo.gstin.trim() || null,
@@ -321,6 +325,8 @@ export function CreateInvoice() {
         };
         if (isEditing && editId) {
           await updateInvoice(editId, payload);
+        } else if (pending && !linkedProjectId) {
+          await createInvoice({ ...payload, payment_status: 'pending' });
         } else {
           await createInvoice({ ...payload, payment_status: 'paid' });
         }
@@ -333,7 +339,7 @@ export function CreateInvoice() {
         const payload = {
           invoice_number: invoiceNumber,
           invoice_date: invoiceDate,
-          due_date: null,
+          due_date: (isEditing || pending) && dueDate ? dueDate : null,
           client_id: selectedClient?.id || null,
           client_name_override: billTo.name.trim(),
           client_gstin_override: null,
@@ -362,6 +368,8 @@ export function CreateInvoice() {
         };
         if (isEditing && editId) {
           await updateInvoice(editId, payload);
+        } else if (pending && !linkedProjectId) {
+          await createInvoice({ ...payload, payment_status: 'pending' });
         } else {
           await createInvoice({ ...payload, payment_status: 'paid' });
         }
@@ -377,358 +385,367 @@ export function CreateInvoice() {
   if (loadingEdit) {
     return (
       <div>
-        <TopBar title="Edit Invoice" />
+        <TopBar hideHelpAndNotifications title="Edit Invoice" />
         <PageSkeleton form />
       </div>
     );
   }
 
   return (
-    <div className="min-h-full bg-slate-50/70">
+    <div className="de-page">
       <TopBar
+        hideHelpAndNotifications
         title={isEditing ? 'Edit Invoice' : 'New Invoice'}
         actions={
-          <Button variant="ghost" size="sm" onClick={() => navigate('/invoices')}>
-            <ArrowLeft size={16} /> Back
-          </Button>
+          <button className="de-back" onClick={() => navigate('/invoices')}>
+            <ArrowLeft size={15} />
+            Invoices
+          </button>
         }
       />
-
-      <form onSubmit={handleSubmit} className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-28 md:px-8 lg:pb-8">
-        <Card padding={false} className="p-5 sm:p-6">
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-gray-900">Invoice Details</h2>
-              <p className="mt-1 text-sm text-gray-500">Set the invoice type, date and billing brand.</p>
-            </div>
-            <div className="shrink-0">
-          <h2 className="text-xs font-medium text-gray-500 mb-2">Invoice Type</h2>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setInvoiceType('gst')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                invoiceType === 'gst'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >
-              GST Invoice
-            </button>
-            <button
-              type="button"
-              onClick={() => setInvoiceType('non_gst')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                invoiceType === 'non_gst'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >
-              Non-GST Invoice
-            </button>
-          </div>
-          {invoiceType === 'non_gst' && (
-            <p className="mt-2 text-xs text-gray-400">
-              A final invoice without GST fields or tax calculations.
-            </p>
-          )}
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Input
-              label="Invoice Number"
-              value={invoiceNumber}
-              onChange={e => setInvoiceNumber(e.target.value)}
-              required
-            />
-            <Input
-              label="Invoice Date"
-              type="date"
-              value={invoiceDate}
-              onChange={e => setInvoiceDate(e.target.value)}
-              required
-            />
-            <div className="flex flex-col gap-1">
-              <label htmlFor="invoice-brand" className="text-sm font-medium text-gray-700">Billing brand</label>
-              <select
-                id="invoice-brand"
-                value={subBrand}
-                onChange={e => changeBillingBrand(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                {Array.from(new Set([...(settings?.sub_brands || [COMPANY_LABELS.ritera, COMPANY_LABELS.ratix]), COMPANY_LABELS.infinity, subBrand])).map(b => (
-                  <option key={b} value={b}>{b}</option>
+      <form onSubmit={handleSubmit} className="de-layout">
+        <div className="de-fields">
+          <Card className="de-card">
+            <div className="de-title">
+              <h2>Invoice details</h2>
+              <div className="de-switch" role="group" aria-label="Invoice type">
+                {(['gst', 'non_gst'] as const).map(type => (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={invoiceType === type}
+                    onClick={() => setInvoiceType(type)}
+                  >
+                    {type === 'gst' ? 'GST' : 'Non-GST'}
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
-          </div>
-        </Card>
-        <Card padding={false} className="p-5 sm:p-6">
-          <div className="flex flex-col gap-1 mb-5">
-            <h2 className="text-base font-semibold text-gray-900">Bill To</h2>
-            <p className="text-sm text-gray-500">Enter invoice details directly. A saved client is optional.</p>
-          </div>
-          <div className="space-y-5">
-            <div className="max-w-lg">
-              <label className="text-sm font-medium text-gray-700 block mb-1">Use saved client (optional)</label>
-              <ClientSelector
-                clients={clients}
-                selected={selectedClient}
-                onSelect={c => {
-                  setSelectedClient(c);
-                  const stateCode = c.state_code || '33';
-                  setBillTo({
-                    name: c.name || '', gstin: c.gstin || '', address: c.address || '', stateCode,
-                    email: c.email || '', phone: c.phone || '',
-                  });
-                  setPlaceOfSupplyCode(stateCode);
-                }}
-                onClear={() => setSelectedClient(null)}
-                onCreateClient={createClient}
+            <div className="de-three de-invoice-dates">
+              <Input
+                label="Invoice Number"
+                value={invoiceNumber}
+                onChange={e => setInvoiceNumber(e.target.value)}
+                required
               />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <Input label="Client Name" required value={billTo.name} onChange={e => setBillTo(current => ({ ...current, name: e.target.value }))} />
-              {invoiceType === 'gst' && <Input label="GSTIN (optional)" value={billTo.gstin} onChange={e => setBillTo(current => ({ ...current, gstin: e.target.value }))} />}
-              <Input label="Email (optional)" type="email" value={billTo.email} onChange={e => setBillTo(current => ({ ...current, email: e.target.value }))} />
-              <Input label="Phone (optional)" value={billTo.phone} onChange={e => setBillTo(current => ({ ...current, phone: e.target.value }))} />
-
-            </div>
-          </div>
-          <div className="mt-5 grid grid-cols-1 gap-5 border-t border-gray-100 pt-5 sm:grid-cols-2">
-              <div className="min-w-0">
-                <label className="text-sm font-medium text-gray-700 block mb-1">Billing Address (optional)</label>
-                <textarea value={billTo.address} onChange={e => setBillTo(current => ({ ...current, address: e.target.value }))} rows={2} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">{invoiceType === 'gst' ? 'Place of Supply *' : 'State (optional)'}</label>
-            <select
-              value={placeOfSupplyCode}
-              onChange={e => {
-                setPlaceOfSupplyCode(e.target.value);
-                setBillTo(current => ({ ...current, stateCode: e.target.value }));
-              }}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {INDIAN_STATES.map(s => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}
-            </select>
-            {invoiceType === 'gst' && <p className="text-xs text-gray-500">{igst ? 'Inter-state — IGST applies' : 'Intra-state — CGST + SGST applies'}</p>}
-          </div>
-          </div>
-        </Card>
-        {/* Line Items */}
-        <Card padding={false} className="min-w-0 p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-gray-900 mb-5">Line Items</h2>
-
-          {invoiceType === 'gst' ? (
-            <div className="space-y-3">
-              {/* GST header row — desktop only */}
-              <div className="hidden lg:grid grid-cols-12 gap-2 text-xs font-semibold text-gray-500 uppercase px-1">
-                <div className="col-span-3">Description</div>
-                <div className="col-span-1">HSN/SAC</div>
-                <div className="col-span-1">Qty</div>
-                <div className="col-span-1">Unit</div>
-                <div className="col-span-2">Rate (₹)</div>
-                <div className="col-span-1">GST %</div>
-                <div className="col-span-2">Taxable (₹)</div>
-                <div className="col-span-1">Total (₹)</div>
+              <Input
+                label="Invoice Date"
+                type="date"
+                value={invoiceDate}
+                onChange={e => setInvoiceDate(e.target.value)}
+                required
+              />
+              {!isEditing && !prefillProjectId && (
+                <label className="flex flex-col gap-1">Payment status
+                  <select className="rounded-lg border border-gray-300 px-2" value={pending ? 'pending' : 'paid'} onChange={e => setPending(e.target.value === 'pending')}>
+                    <option value="paid">Paid</option>
+                    <option value="pending">Pending</option>
+                  </select>
+                </label>
+              )}
+              {(pending || isEditing) && <Input type="date" label="Due date (optional)" value={dueDate} onChange={e => setDueDate(e.target.value)} />}
+              <div className="flex flex-col gap-1">
+                <label htmlFor="invoice-brand" className="text-sm font-medium text-gray-700">
+                  Billing brand
+                </label>
+                <select
+                  id="invoice-brand"
+                  value={subBrand}
+                  onChange={e => changeBillingBrand(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {Array.from(
+                    new Set([
+                      ...(settings?.sub_brands || [COMPANY_LABELS.ritera, COMPANY_LABELS.ratix]),
+                      COMPANY_LABELS.infinity,
+                      subBrand,
+                    ]),
+                  ).map(b => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
               </div>
-
-              {items.map((item, index) => (
-                <div key={index} className="border border-gray-200 rounded-lg p-3 lg:border-0 lg:p-0">
-                  <div className="grid grid-cols-2 lg:grid-cols-12 gap-2">
-                    <div className="col-span-2 lg:col-span-3">
-                      <input
-                        placeholder="Description *"
-                        value={item.description}
-                        onChange={e => updateItem(index, 'description', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-1">
-                      <input
-                        placeholder="HSN/SAC"
-                        value={item.hsn_sac}
-                        onChange={e => updateItem(index, 'hsn_sac', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-1">
-                      <input
-                        type="number" placeholder="Qty" min="0" step="0.01"
-                        value={item.quantity}
-                        onChange={e => updateItem(index, 'quantity', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-1">
-                      <input
-                        placeholder="Unit"
-                        value={item.unit}
-                        onChange={e => updateItem(index, 'unit', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-2">
-                      <input
-                        type="number" placeholder="Rate" min="0" step="0.01"
-                        value={item.rate}
-                        onChange={e => updateItem(index, 'rate', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-1">
-                      <select
-                        value={item.gst_rate}
-                        onChange={e => updateItem(index, 'gst_rate', Number(e.target.value))}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      >
-                        {GST_RATES.map(r => <option key={r} value={r}>{r}%</option>)}
-                      </select>
-                    </div>
-                    <div className="col-span-1 lg:col-span-2">
-                      <input
-                        readOnly
-                        value={formatCurrency(calculatedItems[index]?.taxable_value || 0)}
-                        className="w-full px-2 py-1.5 border border-gray-200 rounded text-sm bg-gray-50 text-gray-700"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-1 flex gap-1">
-                      <input
-                        readOnly
-                        value={formatCurrency(calculatedItems[index]?.total || 0)}
-                        className="w-full px-2 py-1.5 border border-gray-200 rounded text-sm bg-gray-50 font-semibold text-gray-900"
-                      />
-                      {items.length > 1 && (
-                        <button type="button" onClick={() => removeItem(index)} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded">
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="mt-1 text-xs text-gray-400 px-1 hidden lg:block">
-                    {igst
-                      ? `IGST: ${formatCurrency(calculatedItems[index]?.igst || 0)}`
-                      : `CGST: ${formatCurrency(calculatedItems[index]?.cgst || 0)} | SGST: ${formatCurrency(calculatedItems[index]?.sgst || 0)}`
-                    }
-                  </div>
-                </div>
-              ))}
-
-              <Button type="button" variant="outline" size="sm" onClick={addItem}>
-                <Plus size={15} /> Add Line Item
-              </Button>
-
             </div>
-          ) : (
-            // Non-GST line items
-            <div className="space-y-3">
-              {/* Non-GST header row — desktop only */}
-              <div className="hidden lg:grid grid-cols-12 gap-2 text-xs font-semibold text-gray-500 uppercase px-1">
-                <div className="col-span-5">Description</div>
-                <div className="col-span-2">Qty</div>
-                <div className="col-span-2">Unit</div>
-                <div className="col-span-2">Rate (₹)</div>
-                <div className="col-span-1">Amount (₹)</div>
-              </div>
-
-              {nonGstItems.map((item, index) => (
-                <div key={index} className="border border-gray-200 rounded-lg p-3 lg:border-0 lg:p-0">
-                  <div className="grid grid-cols-2 lg:grid-cols-12 gap-2">
-                    <div className="col-span-2 lg:col-span-5">
-                      <input
-                        placeholder="Description *"
-                        value={item.description}
-                        onChange={e => updateNonGSTItem(index, 'description', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-2">
-                      <input
-                        type="number" placeholder="Qty" min="0" step="0.01"
-                        value={item.quantity}
-                        onChange={e => updateNonGSTItem(index, 'quantity', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-2">
-                      <input
-                        placeholder="Unit"
-                        value={item.unit}
-                        onChange={e => updateNonGSTItem(index, 'unit', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-2">
-                      <input
-                        type="number" placeholder="Rate" min="0" step="0.01"
-                        value={item.rate}
-                        onChange={e => updateNonGSTItem(index, 'rate', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div className="col-span-1 lg:col-span-1 flex gap-1">
-                      <input
-                        readOnly
-                        value={formatCurrency(calculatedItems[index]?.total || 0)}
-                        className="w-full px-2 py-1.5 border border-gray-200 rounded text-sm bg-gray-50 font-semibold text-gray-900"
-                      />
-                      {nonGstItems.length > 1 && (
-                        <button type="button" onClick={() => removeNonGSTItem(index)} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded">
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              <Button type="button" variant="outline" size="sm" onClick={addNonGSTItem}>
-                <Plus size={15} /> Add Line Item
-              </Button>
-
-            </div>
-          )}
-        </Card>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)] items-start">
-          <div className="min-w-0 space-y-6">
-        {/* Notes */}
-        <Card padding={false} className="min-w-0 p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-gray-900 mb-4">Notes</h2>
-          <textarea
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            rows={3}
-            placeholder="Notes for this final tax invoice..."
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </Card>
-          <Card padding={false} className="p-5 sm:p-6">
-            <h2 className="text-base font-semibold text-gray-900 mb-4">Settlement</h2>
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-gray-500">Invoice Total</span><span className="font-semibold">{formatCurrency(calculation.totalAmount)}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Advance Received</span><span className="font-semibold text-green-700">{formatCurrency(settlement.advanceReceived)}</span></div>
-              <div className="flex justify-between border-t border-gray-200 pt-2"><span className="font-medium">Balance Due</span><span className="font-bold">{formatCurrency(settlement.balanceDue)}</span></div>
-            </div>
-            <p className="text-xs text-gray-400 mt-3">Calculated from linked, non-void payment receipts.</p>
           </Card>
-          </div>
-              <Card padding={false} className="min-w-0 border border-slate-200 bg-slate-50/70 p-5 sm:p-6">
-                <h2 className="mb-5 text-base font-semibold text-gray-900">Invoice Summary</h2>
-                <div className="space-y-3 text-sm">
-                  <div className="flex justify-between text-gray-600"><span>Subtotal</span><span className="font-medium">{formatCurrency(calculation.subtotal)}</span></div>
-          <div className="my-4 border-y border-gray-200 py-4">
-            <label htmlFor="invoice-discount" className="mb-2 block text-sm font-medium text-gray-700">Discount</label>
-            <div className="flex max-w-full [&>div]:min-w-0 [&>div]:flex-1">
-              <Input id="invoice-discount" type="number" min="0" max={discountType === 'percent' ? 100 : undefined} step="0.01" value={discountValue} onChange={e => setDiscountValue(e.target.value)} placeholder="0" className="rounded-r-none" />
-              <select value={discountType} onChange={e => setDiscountType(e.target.value as InvoiceDiscountType)} aria-label="Discount type" className="w-28 border border-l-0 border-gray-300 rounded-r-lg px-3 text-sm font-semibold bg-gray-50">
-                <option value="percent">%</option><option value="flat">₹</option>
-              </select>
-            </div>
-            {discountError ? <p className="text-xs text-red-600 mt-2">{discountError}</p> : <p className="text-xs text-gray-400 mt-2">Applied before GST.</p>}
-          </div>
 
-                  {calculation.discountAmount > 0 && <div className="flex justify-between text-red-600"><span>Discount</span><span>-{formatCurrency(calculation.discountAmount)}</span></div>}
-                  {invoiceType === 'gst' && <><div className="flex justify-between text-gray-600"><span>Taxable Value</span><span className="font-medium">{formatCurrency(calculation.taxableValue)}</span></div>
+          <Card className="de-card">
+            <div className="de-title">
+              <h2>Bill to</h2>
+              <p>Enter invoice details directly. A saved client is optional.</p>
+            </div>
+            <div className="de-stack">
+              <div>
+                <ClientSelector
+                  clients={clients}
+                  selected={selectedClient}
+                  onSelect={c => {
+                    setSelectedClient(c);
+                    const stateCode = c.state_code || '33';
+                    setBillTo({
+                      name: c.name || '',
+                      gstin: c.gstin || '',
+                      address: c.address || '',
+                      stateCode,
+                      email: c.email || '',
+                      phone: c.phone || '',
+                    });
+                    setPlaceOfSupplyCode(stateCode);
+                  }}
+                  onClear={() => setSelectedClient(null)}
+                  onCreateClient={createClient}
+                />
+              </div>
+
+              <div className="de-pair">
+                <Input
+                  label="Client Name" required
+                  value={billTo.name}
+                  onChange={e => setBillTo(current => ({ ...current, name: e.target.value }))}
+                />
+                {invoiceType === 'gst' && (
+                  <Input
+                    label="GSTIN (optional)"
+                    value={billTo.gstin}
+                    onChange={e => setBillTo(current => ({ ...current, gstin: e.target.value }))}
+                  />
+                )}
+                <Input
+                  label="Email (optional)"
+                  type="email"
+                  value={billTo.email}
+                  onChange={e => setBillTo(current => ({ ...current, email: e.target.value }))}
+                />
+                <Input
+                  label="Phone (optional)"
+                  value={billTo.phone}
+                  onChange={e => setBillTo(current => ({ ...current, phone: e.target.value }))}
+                />
+                <div className="min-w-0">
+                  <label className="text-sm font-medium text-gray-700 block mb-1">
+                    Billing Address (optional)
+                  </label>
+                  <textarea
+                    aria-label="Billing address"
+                    value={billTo.address}
+                    onChange={e => setBillTo(current => ({ ...current, address: e.target.value }))}
+                    rows={2}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>{' '}
+                <div className="flex flex-col gap-1">
+                  <label className="text-sm font-medium text-gray-700">
+                    {invoiceType === 'gst' ? 'Place of Supply *' : 'State (optional)'}
+                  </label>
+                  <select
+                    aria-label="Place of supply"
+                    value={placeOfSupplyCode}
+                    onChange={e => {
+                      setPlaceOfSupplyCode(e.target.value);
+                      setBillTo(current => ({ ...current, stateCode: e.target.value }));
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {INDIAN_STATES.map(s => (
+                      <option key={s.code} value={s.code}>
+                        {s.name} ({s.code})
+                      </option>
+                    ))}
+                  </select>
+                  {invoiceType === 'gst' && (
+                    <p className="text-xs text-gray-500">
+                      {igst ? 'Inter-state — IGST applies' : 'Intra-state — CGST + SGST applies'}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Card>
+          <Card className="de-card">
+            <div className="de-title">
+              <h2>Line items</h2>
+              <span>{invoiceType === 'gst' ? (igst ? 'IGST' : 'CGST + SGST') : 'Non-GST'}</span>
+            </div>
+            <div className="de-stack">
+              {(invoiceType === 'gst' ? items : nonGstItems).map((item, index) => {
+                const line = calculatedItems[index];
+                function change(field: keyof NonGSTLineItemRow, value: string) {
+                  if (invoiceType === 'gst') updateItem(index, field, value);
+                  else updateNonGSTItem(index, field, value);
+                }
+                return (
+                  <fieldset key={index} className="de-item">
+                    <legend className="sr-only">Item {index + 1}</legend>
+                    <div className="de-item-head">
+                      <label>
+                        Description *
+                        <input
+                          required
+                          placeholder="Product or service"
+                          value={item.description}
+                          onChange={e => change('description', e.target.value)}
+                        />
+                      </label>
+                      {invoiceType === 'gst' && (
+                        <label>
+                          HSN/SAC
+                          <input
+                            placeholder="Code"
+                            value={items[index].hsn_sac}
+                            onChange={e => updateItem(index, 'hsn_sac', e.target.value)}
+                          />
+                        </label>
+                      )}
+                      {activeRows.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Remove item ${index + 1}`}
+                          onClick={() => (invoiceType === 'gst' ? removeItem(index) : removeNonGSTItem(index))}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
+                    <div className="de-quantities">
+                      <label>
+                        Quantity
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.quantity}
+                          onChange={e => change('quantity', e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Unit
+                        <input value={item.unit} onChange={e => change('unit', e.target.value)} />
+                      </label>
+                      <label>
+                        Rate (₹)
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={item.rate}
+                          onChange={e => change('rate', e.target.value)}
+                        />
+                      </label>
+                      {invoiceType === 'gst' && (
+                        <label>
+                          GST rate
+                          <select
+                            value={items[index].gst_rate}
+                            onChange={e => updateItem(index, 'gst_rate', Number(e.target.value))}
+                          >
+                            {GST_RATES.map(r => (
+                              <option key={r} value={r}>
+                                {r}%
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                    <div className="de-line-total">
+                      {invoiceType === 'gst' && (
+                        <>
+                          <span>Taxable {formatCurrency(line?.taxable_value || 0)}</span>
+                          {igst ? (
+                            <span>IGST {formatCurrency(line?.igst || 0)}</span>
+                          ) : (
+                            <>
+                              <span>CGST {formatCurrency(line?.cgst || 0)}</span>
+                              <span>SGST {formatCurrency(line?.sgst || 0)}</span>
+                            </>
+                          )}
+                        </>
+                      )}
+                      <b>Total {formatCurrency(line?.total || 0)}</b>
+                    </div>
+                  </fieldset>
+                );
+              })}
+              <button type="button" className="de-link" onClick={invoiceType === 'gst' ? addItem : addNonGSTItem}>
+                <Plus size={15} />
+                Add line item
+              </button>
+            </div>
+          </Card>
+          <Card className="de-card">
+            <h2>Notes</h2>
+            <textarea
+              aria-label="Invoice notes"
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              rows={3}
+              placeholder="Notes for the client"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </Card>
+        </div>
+        <aside className="de-review">
+          <div className="de-hero">
+            <span>Invoice total</span>
+            <strong aria-live="polite">{formatCurrency(calculation.totalAmount)}</strong>
+            <small>
+              {invoiceNumber} · {invoiceType === 'gst' ? 'GST invoice' : 'Non-GST invoice'}
+            </small>
+          </div>
+          <div className="de-inner">
+            <h2>Invoice summary</h2>
+            <div className="de-lines">
+              <div className="flex justify-between text-gray-600">
+                <span>Subtotal</span>
+                <span className="font-medium">{formatCurrency(calculation.subtotal)}</span>
+              </div>
+              <div className="border-y border-gray-100 py-3">
+                <label htmlFor="invoice-discount" className="mb-2 block text-sm font-medium text-gray-700">
+                  Discount
+                </label>
+                <div className="flex max-w-full [&>div]:min-w-0 [&>div]:flex-1">
+                  <Input
+                    id="invoice-discount"
+                    type="number"
+                    min="0"
+                    max={discountType === 'percent' ? 100 : undefined}
+                    step="0.01"
+                    value={discountValue}
+                    onChange={e => setDiscountValue(e.target.value)}
+                    placeholder="0"
+                    className="rounded-r-none"
+                  />
+                  <select
+                    value={discountType}
+                    onChange={e => setDiscountType(e.target.value as InvoiceDiscountType)}
+                    aria-label="Discount type"
+                    className="w-28 border border-l-0 border-gray-300 rounded-r-lg px-3 text-sm font-semibold bg-gray-50"
+                  >
+                    <option value="percent">%</option>
+                    <option value="flat">₹</option>
+                  </select>
+                </div>
+                {discountError ? (
+                  <p className="text-xs text-red-600 mt-2">{discountError}</p>
+                ) : (
+                  invoiceType === 'gst' && <p className="text-xs text-gray-500 mt-2">Applied before GST.</p>
+                )}
+              </div>
+
+              {calculation.discountAmount > 0 && (
+                <div className="flex justify-between text-red-600">
+                  <span>Discount</span>
+                  <span>-{formatCurrency(calculation.discountAmount)}</span>
+                </div>
+              )}
+              {invoiceType === 'gst' && (
+                <>
+                  <div className="flex justify-between text-gray-600">
+                    <span>Taxable Value</span>
+                    <span className="font-medium">{formatCurrency(calculation.taxableValue)}</span>
+                  </div>
                   {!igst ? (
                     <>
                       <div className="flex justify-between text-gray-600">
@@ -746,26 +763,43 @@ export function CreateInvoice() {
                       <span>{formatCurrency(calculation.igstAmount)}</span>
                     </div>
                   )}
-                  </>}
-                  <div className="flex justify-between font-bold text-lg border-t border-gray-200 pt-4 mt-4">
-                    <span>Grand Total</span>
-                    <span className="text-blue-700">{formatCurrency(calculation.totalAmount)}</span>
-                  </div>
+                </>
+              )}
+            </div>
+            {invoiceType === 'gst' && (
+              <div className="de-due">
+                <span>Total GST</span>
+                <b>{formatCurrency(calculation.cgstAmount + calculation.sgstAmount + calculation.igstAmount)}</b>
+              </div>
+            )}
+            {settlement.advanceReceived > 0 && (
+              <>
+                <div className="de-due">
+                  <span>Advance received</span>
+                  <b>{formatCurrency(settlement.advanceReceived)}</b>
                 </div>
-              </Card>
-        </div>
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">{error}</div>
-        )}
-
-        <div className="flex flex-wrap justify-end gap-3">
-          <Button type="submit" size="lg" loading={saving}>
-            {isEditing ? 'Update Invoice' : 'Create Invoice'}
-          </Button>
-          <Button type="button" variant="outline" size="lg" onClick={() => navigate('/invoices')}>
-            Cancel
-          </Button>
-        </div>
+                <div className="de-due">
+                  <span>Balance due</span>
+                  <b>{formatCurrency(settlement.balanceDue)}</b>
+                </div>
+                <p className="de-hint">Based on linked, non-void receipts.</p>
+              </>
+            )}
+            {error && (
+              <p role="alert" className="de-alert">
+                {error}
+              </p>
+            )}
+            <div className="de-buttons">
+              <Button type="button" variant="outline" disabled={saving} onClick={() => navigate('/invoices')}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={saving}>
+                {isEditing ? 'Update Invoice' : 'Create Invoice'}
+              </Button>
+            </div>
+          </div>
+        </aside>
       </form>
     </div>
   );

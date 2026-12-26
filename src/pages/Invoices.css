@@ -1,0 +1,122 @@
+.iv-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid #e2e8ee;
+}
+.iv-tabs button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 550;
+  color: #64748b;
+  padding: 2px 0 12px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.iv-tabs button[aria-pressed='true'] {
+  border-color: #08775b;
+  color: #07664e;
+}
+.iv-tabs span {
+  background: #f2f5f8;
+  padding: 1px 7px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.iv-tabs [aria-pressed='true'] span {
+  background: #e5f5ef;
+}
+.iv-page .rp-list .iv-number {
+  text-align: right;
+  white-space: nowrap;
+}
+.iv-page .rp-list .iv-state {
+  text-align: center;
+}
+.iv-status {
+  border-radius: 16px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.iv-status:disabled {
+  appearance: none;
+  cursor: default;
+}
+.iv-status.paid {
+  background: #e6f7ef;
+  color: #086549;
+}
+.iv-status.pending {
+  background: #fff4da;
+  color: #895011;
+}
+.iv-status.partial {
+  background: #eef2ff;
+  color: #445c9b;
+}
+.iv-details {
+  font-size: 14px;
+  color: #334155;
+}
+.iv-details p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 4px 0 14px;
+}
+.iv-details > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #edf0f4;
+  padding: 9px 0;
+}
+.iv-options {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.iv-options button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid #dce3ea;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.iv-options button:disabled {
+  opacity: 0.5;
+}
+.iv-options button:hover {
+  background: #f5f9f8;
+}
+.iv-options button:last-child {
+  color: #b43b3b;
+}
+@container receipts (max-width:960px) {
+  .iv-page .rp-row-actions button {
+    padding: 5px;
+  }
+}
+@container receipts (max-width:800px) {
+  .iv-page .rp-list td.iv-state,
+  .iv-page .rp-list td:last-child {
+    display: none;
+  }
+  .iv-page .rp-list td.iv-amount {
+    display: table-cell;
+    padding: 12px 14px;
+  }
+  .iv-tabs {
+    gap: 16px;
+  }
+  .iv-tabs button {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
