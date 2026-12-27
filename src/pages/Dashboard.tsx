@@ -1,87 +1,98 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Plus, RefreshCw } from 'lucide-react';
 import { useDashboard } from '../hooks/useDashboard';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { getMonthLabel } from '../utils/formatters';
+import { TopBar } from '../components/layout/TopBar';
 import {
-  AttentionSection,
-  BusinessSnapshot,
   DashboardFatalError,
-  DashboardHeader,
   DashboardLoading,
   FinancialSnapshot,
+  CashPosition,
   PerformanceSection,
   RecentActivity,
   WorkingCapital,
 } from '../components/dashboard/DashboardCommandCenter';
+import './PaymentReceipts.css';
+import './Dashboard.css';
 
 export function Dashboard() {
-  const navigate = useNavigate();
   const { workspace } = useWorkspace();
   const today = new Date();
-  const [year, setYear] = useState(today.getFullYear());
-  const [month, setMonth] = useState(today.getMonth());
-  const goalStorageKey = `collectionGoal:${workspace.id}`;
-  const [goal, setGoal] = useState(() => Number(localStorage.getItem(goalStorageKey)) || 25_000);
-  const { dashboard, loading, refetch } = useDashboard(year, month);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Collection targets are intentionally entity-specific.
-    setGoal(Number(localStorage.getItem(goalStorageKey)) || 25_000);
-  }, [goalStorageKey]);
-
-  function editGoal() {
-    const value = window.prompt('Set monthly collection goal (₹)', String(goal));
-    if (value == null) return;
-    const parsed = Number(value);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      setGoal(parsed);
-      localStorage.setItem(goalStorageKey, String(parsed));
-    }
-  }
-
-  function previousMonth() {
-    if (month === 0) { setMonth(11); setYear((value) => value - 1); }
-    else setMonth((value) => value - 1);
-  }
-
-  function nextMonth() {
-    if (year > today.getFullYear() || (year === today.getFullYear() && month >= today.getMonth())) return;
-    if (month === 11) { setMonth(0); setYear((value) => value + 1); }
-    else setMonth((value) => value + 1);
-  }
-
-  const periodLabel = getMonthLabel(year, month);
-  const isCurrentMonth = year === today.getFullYear() && month === today.getMonth();
-  const cashCollected = dashboard?.financialSnapshot.cashCollected.value;
-  const goalPercent = cashCollected == null ? 0 : Math.min(100, Math.round((cashCollected / goal) * 100));
-
+  const current = today.getFullYear() * 12 + today.getMonth();
+  const [period, setPeriod] = useState(current);
+  const year = Math.floor(period / 12);
+  const month = period % 12;
+  const { dashboard, loading, refetch, error } = useDashboard(year, month);
+  const ctx = dashboard?.dashboardContext;
+  const active =
+    ctx?.entity === workspace.id && ctx.period.start.startsWith(`${year}-${String(month + 1).padStart(2, '0')}-`);
+  const refresh = () => void refetch();
+  const updated =
+    active && ctx
+      ? new Date(ctx.lastUpdated).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+      : '';
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-5 md:px-7 md:py-7 lg:px-9">
-      <DashboardHeader
-        entity={workspace.name}
-        periodLabel={periodLabel}
-        context={dashboard?.dashboardContext ?? null}
-        currentMonth={isCurrentMonth}
-        onPrevious={previousMonth}
-        onNext={nextMonth}
-        onCreate={() => navigate('/invoices/new')}
+    <div className="receipts-page db">
+      <TopBar
+        title="Dashboard"
+        subtitle={workspace.name}
+        hideHelpAndNotifications
+        actions={
+          <div className="rp-actions">
+            <button
+              title="Refresh dashboard"
+              aria-label="Refresh dashboard"
+              disabled={loading}
+              onClick={refresh}
+              className="db-refresh"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>{loading ? 'Updating…' : updated && 'Updated ' + updated}</span>
+            </button>
+            <div role="group" aria-label="Month navigation" className="db-month">
+              <button aria-label="Previous month" onClick={() => setPeriod(period - 1)}>
+                <ChevronLeft size={16} />
+              </button>
+              <span aria-live="polite">{getMonthLabel(year, month)}</span>
+              <button aria-label="Next month" disabled={period >= current} onClick={() => setPeriod(period + 1)}>
+                <ChevronRight size={16} />
+              </button>
+            </div>
+            <Link className="rp-new" to="/invoices/new">
+              <Plus size={16} />
+              New invoice
+            </Link>
+          </div>
+        }
       />
-
-      {loading && !dashboard ? <DashboardLoading /> : dashboard?.dashboardContext.state === 'error' ? <DashboardFatalError onRetry={() => void refetch()} /> : dashboard ? (
-        <main className="space-y-5">
-          <FinancialSnapshot data={dashboard} />
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="order-2 xl:order-1"><BusinessSnapshot data={dashboard} /></div>
-            <div className="order-1 xl:order-2"><AttentionSection items={dashboard.attention} /></div>
-          </div>
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(360px,.82fr)_minmax(0,1.35fr)]">
-            <WorkingCapital data={dashboard} />
-            <PerformanceSection data={dashboard} goal={goal} goalPercent={goalPercent} onEditGoal={editGoal} />
-          </div>
-          <RecentActivity items={dashboard.recentActivity} />
-        </main>
-      ) : <DashboardFatalError onRetry={() => void refetch()} />}
+      <div className="rp-body" aria-busy={loading}>
+        {!active || !dashboard ? (
+          loading ? (
+            <DashboardLoading />
+          ) : (
+            <DashboardFatalError onRetry={refresh} />
+          )
+        ) : ctx?.state === 'error' ? (
+          <DashboardFatalError onRetry={refresh} />
+        ) : (
+          <>
+            {(error || ctx?.state === 'partial' || ctx?.state === 'stale') && (
+              <p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-900">
+                {error || 'Some data may be incomplete or out of date.'} <button onClick={refresh}>Retry</button>
+              </p>
+            )}
+            <div className="db-grid">
+              <FinancialSnapshot key={workspace.id} data={dashboard} />
+              <CashPosition data={dashboard} />
+              <PerformanceSection data={dashboard} />
+              <WorkingCapital data={dashboard} current={current === period} />
+            </div>
+            <RecentActivity items={dashboard.recentActivity} />
+          </>
+        )}
+      </div>
     </div>
   );
 }

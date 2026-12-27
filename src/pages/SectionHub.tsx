@@ -31,7 +31,7 @@ const CONFIG: Record<SectionId, { title: string; subtitle: string; items: HubIte
     subtitle: 'Expenses & cash flow',
     items: [
       { to: '/expenses', icon: Receipt, label: 'Expenses', desc: 'Spending & ITC' },
-      { to: '/receivables', icon: HandCoins, label: 'Receivables', desc: 'Balances, instalments and follow-ups' },
+      { to: '/receivables', icon: HandCoins, label: 'Receivables', desc: 'Manual payment notes and balances' },
       { to: '/cash-flow', icon: Wallet, label: 'Cash Flow', desc: 'Money in & out' },
       { to: '/cash-flow-analysis', icon: ChartNoAxesCombined, label: 'Cash Flow Analysis', desc: 'Trends, patterns & insights' },
     ],
