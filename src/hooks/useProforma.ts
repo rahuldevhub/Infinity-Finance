@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { generateDocNumber } from '../utils/documentNumber';
 import {
@@ -22,12 +22,15 @@ export function useProforma(filters?: Filters) {
   const [proformas, setProformas] = useState<ProformaInvoice[]>([]);
   const enabled = filters?.enabled !== false;
   const [loading, setLoading] = useState(enabled);
+  const request = useRef(0);
+  const [error, setError] = useState(false);
   const start = filters?.start;
   const end = filters?.end;
   const subBrand = filters?.sub_brand;
   const status = filters?.status;
 
   const fetch = useCallback(async () => {
+    const id = ++request.current;
     if (!enabled) { setLoading(false); return; }
     setLoading(true);
     let q = supabase
@@ -44,6 +47,8 @@ export function useProforma(filters?: Filters) {
     if (subBrand) q = q.eq('sub_brand', subBrand);
     if (status) q = q.eq('status', status);
     const { data, error } = await q;
+    if (id !== request.current) return;
+    setError(Boolean(error));
     if (error) {
       console.error('Failed to load proformas:', error.message);
       setProformas([]);
@@ -100,7 +105,7 @@ export function useProforma(filters?: Filters) {
     await fetch();
   }
 
-  return { proformas, loading, refetch: fetch, createProforma, updateProforma, deleteProforma };
+  return { proformas, loading, error, refetch: fetch, createProforma, updateProforma, deleteProforma };
 }
 
 export async function generateProformaNumber(): Promise<string> {

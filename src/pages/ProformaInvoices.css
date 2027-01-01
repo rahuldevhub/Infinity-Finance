@@ -1,0 +1,42 @@
+.pf-status.sent {
+  background: #eef2ff;
+  color: #445c9b;
+}
+.pf-status.draft {
+  background: #f1f5f9;
+  color: #475569;
+}
+.pf-status.cancelled {
+  background: #fff1ef;
+  color: #a83e38;
+}
+.pf-options button:last-child:not([title='Delete proforma']) {
+  color: #334155;
+}
+.pf-page .rp-row-actions button:enabled:last-child:not([title='Delete proforma']):hover {
+  background: #e3f3eb;
+  color: #065f46;
+}
+.pf-page .rp-track {
+  background: #f1f5f9;
+  gap: 0;
+}
+.pf-page .rp-track i + i {
+  border-left: 1px solid white;
+}
+.pf-page .rp-track i:first-child {
+  border-left: 0;
+}
+@container receipts (max-width:510px) {
+  .pf-page .rp-new {
+    position: absolute;
+    top: 14px;
+    right: 15px;
+  }
+  .pf-page > header > div:first-child {
+    padding-right: 115px;
+  }
+  .pf-page .rp-actions [role='group'] {
+    flex: 1;
+  }
+}

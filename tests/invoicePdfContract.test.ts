@@ -3,7 +3,20 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-const pdfSource = readFileSync(resolve(process.cwd(), 'src/components/invoice/InvoicePDF.tsx'), 'utf8');
+const layout = readFileSync(resolve(process.cwd(), 'src/components/invoice/InvoiceLayout.tsx'), 'utf8');
+const invoice = readFileSync(resolve(process.cwd(), 'src/components/invoice/InvoicePDF.tsx'), 'utf8');
+const pdfSource = invoice + layout;
+const proforma = readFileSync(resolve(process.cwd(), 'src/components/proforma/ProformaTemplateModern.tsx'), 'utf8');
+
+test('proforma and tax invoices share the branded layout and billing cards', () => {
+  for (const source of [invoice, proforma]) {
+    assert.match(source, /<InvoiceHeader /);
+    assert.match(source, /<BillingCards /);
+    assert.match(source, /<InvoiceFooter /);
+  }
+  assert.match(proforma, /Not a tax invoice/);
+  assert.match(proforma, /paymentTerms\(p.include_gst\)/);
+});
 const nonGstPdfSource = readFileSync(resolve(process.cwd(), 'src/components/invoice/NonGSTInvoicePDF.tsx'), 'utf8');
 const formSource = readFileSync(resolve(process.cwd(), 'src/pages/CreateInvoice.tsx'), 'utf8');
 
